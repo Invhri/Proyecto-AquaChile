@@ -20,6 +20,7 @@ Aplicación web para gestionar postulaciones y el proceso de evaluación psicola
 
 - **Frontend:** React 18, TypeScript y React Router.
 - **Backend:** Node.js y Express.
+- **Seguridad de API:** JWT Bearer, bcrypt para contraseñas y Swagger UI/OpenAPI.
 - **IA:** Google Gemini API con `gemini-2.5-flash`.
 - **Base de datos:** PostgreSQL, accedida desde el backend con `pg`.
 - **Archivos:** Multer guarda los CV en `aquachile-backend/uploads/cvs`.
@@ -91,10 +92,36 @@ DB_HOST=localhost
 DB_NAME=nombre_de_tu_base
 DB_PASSWORD=tu_contrasena_local
 DB_PORT=5432
+JWT_SECRET=secreto_aleatorio_de_al_al_menos_64_caracteres
+JWT_EXPIRES_IN=1h
 GEMINI_API_KEY=tu_clave_de_Gemini
 ```
 
+Genera un secreto local para JWT (no reutilices el ejemplo ni lo subas a Git):
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
+
+Pega el resultado en `JWT_SECRET` dentro de `aquachile-backend/.env`. El inicio de sesión devuelve un JWT; el frontend lo guarda en `sessionStorage` por defecto (o en `localStorage` si se marca “Recordar este equipo”) y lo envía como `Authorization: Bearer <token>`. Las rutas de administración y evaluación también verifican el rol en el backend. La documentación interactiva está disponible en `http://localhost:3001/api-docs`.
+
 El archivo `.env` contiene configuración local y está excluido de Git. No subas contraseñas ni credenciales al repositorio.
+
+### Migrar contraseñas de una base existente
+
+La columna `Usuario.password` ya admite los hashes bcrypt; no se necesita modificar el esquema. Después de respaldar la base, desde `aquachile-backend` ejecuta primero una revisión que no cambia datos:
+
+```powershell
+npm run migrate:passwords
+```
+
+Cuando confirmes el resultado, aplica la migración transaccional:
+
+```powershell
+npm run migrate:passwords -- --apply
+```
+
+El script reemplaza las contraseñas que aún no estén hasheadas, no muestra sus valores y puede volver a ejecutarse sin volver a hashear filas ya migradas. No se conecta ni modifica la base hasta que ejecutes explícitamente el comando con `--apply`. El login también convierte a bcrypt una contraseña antigua válida al iniciar sesión.
 
 Al recibir un CV PDF, el backend lo envía a Gemini como `inlineData` junto con el cargo y guarda hasta 8 etiquetas y 5 preguntas sugeridas. La clave se usa únicamente en el backend. Los archivos DOC/DOCX siguen aceptándose para postular, pero no se analizan con IA. Si Gemini no está disponible, la postulación se guarda igualmente.
 
@@ -129,11 +156,12 @@ El frontend se inicia normalmente en `http://localhost:3000`. Mantén el backend
 | `GET` | `/api/candidatos/archivados` | Lista descartados o reprobados cerrados durante el último mes. |
 | `GET` | `/api/calendario/eventos?mes=YYYY-MM` | Lista los eventos del calendario para el mes indicado. |
 | `PATCH` | `/api/candidatos/:id/descartar` | Marca como descartado a un candidato sin solicitud. |
-| `POST` | `/api/solicitudes` | Recibe una postulación con CV o crea una solicitud para un candidato existente. |
+| `POST` | `/api/postulaciones` | Recibe una postulación pública con CV (sin autenticación). |
+| `POST` | `/api/solicitudes` | Crea una solicitud o registra una postulación interna (JWT; administrador o reclutamiento). |
 | `GET` | `/api/solicitudes/pendientes` | Lista solicitudes pendientes de asignación. |
 | `GET` | `/api/usuarios/evaluadores` | Lista profesionales evaluadores. |
 | `PUT` | `/api/solicitudes/asignar` | Asigna un evaluador a una solicitud. |
-| `GET` | `/api/evaluaciones/asignadas?correo=...` | Lista evaluaciones en proceso del evaluador. |
+| `GET` | `/api/evaluaciones/asignadas` | Lista las evaluaciones del usuario autenticado; el administrador ve todas. |
 | `POST` | `/api/evaluaciones` | Registra el resultado y finaliza la solicitud. |
 | `GET` | `/api/dashboard-kpis` | Devuelve indicadores del dashboard. |
 | `GET` | `/api/sidebar-metrics` | Devuelve indicadores de la barra lateral. |
@@ -142,7 +170,7 @@ El frontend se inicia normalmente en `http://localhost:3000`. Mantén el backend
 | `GET` | `/api/usuarios` | Lista usuarios. |
 | `POST` | `/api/usuarios` | Crea un usuario. |
 
-Las solicitudes con archivos CV usan `multipart/form-data`. Los CV guardados localmente se sirven desde `/uploads`.
+Las rutas privadas requieren el encabezado `Authorization: Bearer <token>` obtenido con `POST /api/login`, excepto las postulaciones públicas. Las solicitudes con archivos CV usan `multipart/form-data`. Los CV guardados localmente solo pueden descargarse con un JWT válido.
 
 ## Pruebas y compilación
 

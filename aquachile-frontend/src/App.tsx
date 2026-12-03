@@ -8,12 +8,29 @@ import SolicitudesEvaluacionPage from "./pages/SolicitudesEvaluacionPage";
 import CalendarioPage from "./pages/CalendarioPage";
 import EvaluacionesPage from "./pages/EvaluacionesPage";
 import AdminUsuariosPage from "./pages/AdminUsuariosPage"; // <-- Importamos la nueva página
+import { getAccessToken } from "./utils/api";
 
 // Componente para proteger páginas privadas
-const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
+const ProtectedRoute = ({
+  children,
+  roles
+}: {
+  children: JSX.Element;
+  roles?: string[];
+}) => {
   const usuarioAuth = localStorage.getItem("usuario_autenticado");
-  if (!usuarioAuth) {
+  const token = getAccessToken();
+  if (!usuarioAuth || !token) {
     return <Navigate to="/login" replace />;
+  }
+  let user: { rol?: string };
+  try {
+    user = JSON.parse(usuarioAuth);
+  } catch {
+    return <Navigate to="/login" replace />;
+  }
+  if (roles && (!user.rol || !roles.includes(user.rol))) {
+    return <Navigate to="/dashboard" replace />;
   }
   return children;
 };
@@ -29,7 +46,7 @@ function App() {
         <Route path="/postular" element={<FormularioPublico />} />
         <Route path="/login" element={<Login />} />
 
-        {/* Rutas Privadas protegidas por localStorage (Dashboard y flujos de RRHH) */}
+        {/* Rutas privadas verificadas por sesión JWT y rol. */}
         <Route 
           path="/dashboard/*" 
           element={
@@ -41,7 +58,7 @@ function App() {
         <Route 
           path="/formulario-interno" 
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={["Administrador académico", "Analista de Reclutamiento"]}>
               <FormularioInternoPage />
             </ProtectedRoute>
           } 
@@ -49,7 +66,7 @@ function App() {
         <Route 
           path="/candidatos" 
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={["Administrador académico", "Analista de Reclutamiento"]}>
               <CandidatosPage />
             </ProtectedRoute>
           } 
@@ -59,7 +76,7 @@ function App() {
         <Route 
           path="/solicitudes" 
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={["Administrador académico", "Analista de Reclutamiento"]}>
               <SolicitudesEvaluacionPage />
             </ProtectedRoute>
           } 
@@ -75,7 +92,7 @@ function App() {
         <Route 
           path="/evaluaciones" 
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={["Administrador académico", "Profesional Evaluador"]}>
               <EvaluacionesPage />
             </ProtectedRoute>
           } 
@@ -85,7 +102,7 @@ function App() {
         <Route 
           path="/admin-usuarios" 
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={["Administrador académico"]}>
               <AdminUsuariosPage />
             </ProtectedRoute>
           } 

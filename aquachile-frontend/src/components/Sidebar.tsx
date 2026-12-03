@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { SIDEBAR_METRICS_CHANGED_EVENT } from "../utils/sidebarMetricsEvents";
+import { apiFetch } from "../utils/api";
 
 export default function Sidebar() {
   const [metricas, setMetricas] = useState({
@@ -19,7 +20,7 @@ export default function Sidebar() {
     let isMounted = true;
     const fetchMetricas = async () => {
       try {
-        const res = await fetch('http://localhost:3001/api/sidebar-metrics');
+        const res = await apiFetch('http://localhost:3001/api/sidebar-metrics');
         if (res.ok) {
           const data = await res.json();
           if (isMounted) setMetricas(data);
@@ -95,6 +96,8 @@ export default function Sidebar() {
 
   // Función para cerrar sesión
   const handleLogout = () => {
+    sessionStorage.removeItem("access_token");
+    localStorage.removeItem("access_token");
     localStorage.removeItem("usuario_autenticado");
     window.location.href = "/";
   };

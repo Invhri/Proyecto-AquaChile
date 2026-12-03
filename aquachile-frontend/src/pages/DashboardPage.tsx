@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import { apiFetch } from "../utils/api";
 import "../styles.css";
 
 export default function DashboardPage() {
@@ -15,7 +16,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchKpis = async () => {
       try {
-        const res = await fetch('http://localhost:3001/api/dashboard-kpis');
+        const res = await apiFetch('http://localhost:3001/api/dashboard-kpis');
         if (res.ok) setKpis(await res.json());
       } catch (error) {
         console.error("Error al cargar KPIs:", error);

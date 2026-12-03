@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
+import { apiFetch } from "../utils/api";
 import "../styles.css";
 
 function normalizeTags(tags: unknown): string[] {
@@ -59,9 +60,9 @@ export default function CandidatosPage() {
     const fetchCandidatos = async () => {
       try {
         const [resActivos, resAprobados, resArchivados] = await Promise.all([
-          fetch('http://localhost:3001/api/candidatos'),
-          fetch('http://localhost:3001/api/candidatos/aprobados'),
-          fetch('http://localhost:3001/api/candidatos/archivados')
+          apiFetch('http://localhost:3001/api/candidatos'),
+          apiFetch('http://localhost:3001/api/candidatos/aprobados'),
+          apiFetch('http://localhost:3001/api/candidatos/archivados')
         ]);
         if (!resActivos.ok || !resAprobados.ok || !resArchivados.ok) {
           throw new Error("No se pudieron cargar las listas de candidatos.");
@@ -145,7 +146,7 @@ export default function CandidatosPage() {
 
   const handleSolicitarEvaluacion = async (idCandidato: number) => {
     try {
-      const res = await fetch('http://localhost:3001/api/solicitudes', {
+      const res = await apiFetch('http://localhost:3001/api/solicitudes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ candidato_id: idCandidato })
@@ -169,7 +170,7 @@ export default function CandidatosPage() {
   const handleDescartar = async (idCandidato: number) => {
     if(window.confirm("¿Seguro que deseas descartar a este candidato? Se conservará en la lista de descartados durante un mes.")) {
       try {
-        const res = await fetch(`http://localhost:3001/api/candidatos/${idCandidato}/descartar`, { method: 'PATCH' });
+        const res = await apiFetch(`http://localhost:3001/api/candidatos/${idCandidato}/descartar`, { method: 'PATCH' });
         if (res.ok) {
           notifySidebarMetricsChanged();
           const data = await res.json();
@@ -195,6 +196,27 @@ export default function CandidatosPage() {
     }
   };
 
+  const handleDownloadCv = async (candidato: any) => {
+    try {
+      const response = await apiFetch(
+        `http://localhost:3001/uploads/cvs/${encodeURIComponent(candidato.ruta_cv)}`
+      );
+      if (!response.ok) throw new Error("No se pudo descargar el CV.");
+
+      const downloadUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = candidato.ruta_cv;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+    } catch (error) {
+      console.error("Error al descargar el CV:", error);
+      alert("No se pudo descargar el CV. Verifica tu sesión e inténtalo nuevamente.");
+    }
+  };
+
   const renderCandidate = (candidato: any) => {
     const yaSolicitado = candidato.tiene_solicitud;
 
@@ -210,12 +232,11 @@ export default function CandidatosPage() {
           </span>
           <CandidateTags tags={candidato.etiquetas_ia} />
 
-          <a
-            href={`http://localhost:3001/uploads/cvs/${candidato.ruta_cv}`}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            onClick={() => handleDownloadCv(candidato)}
             className="link-descarga-cv"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '4px', border: 0, background: 'none', padding: 0, cursor: 'pointer' }}
           >
             <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -225,7 +246,7 @@ export default function CandidatosPage() {
               <polyline points="10 9 9 9 8 9"></polyline>
             </svg>
             Descargar CV
-          </a>
+          </button>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
           <button

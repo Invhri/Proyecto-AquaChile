@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
+import { apiFetch } from "../utils/api";
 import "../styles.css";
 
 const cargosPorFamilia: Record<string, string[]> = {
@@ -96,7 +97,7 @@ const SolicitudEvaluacionForm = () => {
     dataToSend.append("cv", cvFile as File);
 
     try {
-      const response = await fetch('http://localhost:3001/api/solicitudes', {
+      const response = await apiFetch('http://localhost:3001/api/postulaciones', {
         method: 'POST',
         body: dataToSend,
       });

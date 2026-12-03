@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import { apiFetch } from "../utils/api";
 import "../styles.css";
 
 type CalendarEvent = {
@@ -63,7 +64,7 @@ export default function CalendarioPage() {
 
     const fetchEvents = async () => {
       try {
-        const response = await fetch(`http://localhost:3001/api/calendario/eventos?mes=${month}`);
+        const response = await apiFetch(`http://localhost:3001/api/calendario/eventos?mes=${month}`);
         const responseData = await response.json();
         if (!response.ok) {
           throw new Error(responseData.error || "No se pudo cargar el calendario.");

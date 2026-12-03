@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import { apiFetch } from "../utils/api";
 import "../styles.css";
 
 export default function AdminUsuariosPage() {
@@ -17,14 +18,14 @@ export default function AdminUsuariosPage() {
 
   const fetchUsuarios = async () => {
     try {
-      const res = await fetch('http://localhost:3001/api/usuarios');
+      const res = await apiFetch('http://localhost:3001/api/usuarios');
       if (res.ok) setUsuarios(await res.json());
     } catch (err) { console.error("Error al cargar usuarios", err); }
   };
 
   const fetchRoles = async () => {
     try {
-      const res = await fetch('http://localhost:3001/api/roles');
+      const res = await apiFetch('http://localhost:3001/api/roles');
       if (res.ok) setRoles(await res.json());
     } catch (err) { console.error("Error al cargar roles", err); }
   };
@@ -41,7 +42,7 @@ export default function AdminUsuariosPage() {
     setIsSubmitting(true);
     setMensaje("");
     try {
-      const res = await fetch('http://localhost:3001/api/usuarios', {
+      const res = await apiFetch('http://localhost:3001/api/usuarios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)

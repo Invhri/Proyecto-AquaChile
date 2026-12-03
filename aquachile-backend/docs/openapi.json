@@ -1,0 +1,227 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "AquaChile Talentos API",
+    "version": "1.0.0",
+    "description": "API para gestionar postulaciones y evaluaciones. Las rutas privadas requieren un JWT Bearer obtenido en /api/login."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3001",
+      "description": "Backend local"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "required": ["correo", "password"],
+        "properties": {
+          "correo": { "type": "string", "format": "email" },
+          "password": { "type": "string", "format": "password" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string" },
+          "usuario": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "nombre_completo": { "type": "string" },
+              "correo": { "type": "string", "format": "email" },
+              "rol": { "type": "string" }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        }
+      }
+    }
+  },
+  "security": [{ "BearerAuth": [] }],
+  "paths": {
+    "/api/login": {
+      "post": {
+        "summary": "Iniciar sesión y obtener JWT",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autenticación correcta",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "401": { "description": "Credenciales incorrectas" }
+        }
+      }
+    },
+    "/api/postulaciones": {
+      "post": {
+        "summary": "Enviar una postulación pública con CV",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["nombreCandidato", "correoCandidato", "nombreCargo", "cv"],
+                "properties": {
+                  "nombreCandidato": { "type": "string" },
+                  "correoCandidato": { "type": "string", "format": "email" },
+                  "telefonoCandidato": { "type": "string" },
+                  "nombreCargo": { "type": "string" },
+                  "origen": { "type": "string", "enum": ["Externo"] },
+                  "cv": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Postulación recibida" },
+          "400": { "description": "Datos o archivo inválido" }
+        }
+      }
+    },
+    "/api/test-db": {
+      "get": {
+        "summary": "Comprobar conexión con PostgreSQL",
+        "responses": { "200": { "description": "Conexión disponible" } }
+      }
+    },
+    "/api/candidatos": {
+      "get": {
+        "summary": "Listar candidatos en consideración",
+        "responses": { "200": { "description": "Lista de candidatos" } }
+      }
+    },
+    "/api/candidatos/aprobados": {
+      "get": {
+        "summary": "Listar candidatos aprobados",
+        "responses": { "200": { "description": "Lista de candidatos aprobados" } }
+      }
+    },
+    "/api/candidatos/archivados": {
+      "get": {
+        "summary": "Listar candidatos descartados o reprobados",
+        "responses": { "200": { "description": "Lista de candidatos archivados" } }
+      }
+    },
+    "/api/candidatos/{id}/descartar": {
+      "patch": {
+        "summary": "Descartar un candidato sin solicitud",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": { "200": { "description": "Candidato descartado" } }
+      }
+    },
+    "/api/solicitudes": {
+      "post": {
+        "summary": "Crear una solicitud de evaluación o postulación interna",
+        "responses": { "201": { "description": "Solicitud creada" } }
+      }
+    },
+    "/api/solicitudes/pendientes": {
+      "get": {
+        "summary": "Listar solicitudes pendientes de asignación",
+        "responses": { "200": { "description": "Lista de solicitudes" } }
+      }
+    },
+    "/api/solicitudes/asignar": {
+      "put": {
+        "summary": "Asignar evaluador y agendar entrevista",
+        "responses": { "200": { "description": "Evaluación asignada" } }
+      }
+    },
+    "/api/evaluaciones/asignadas": {
+      "get": {
+        "summary": "Listar evaluaciones del usuario o todas para el administrador",
+        "responses": { "200": { "description": "Lista de evaluaciones" } }
+      }
+    },
+    "/api/evaluaciones": {
+      "post": {
+        "summary": "Guardar el resultado de una evaluación",
+        "responses": { "200": { "description": "Evaluación registrada" } }
+      }
+    },
+    "/api/calendario/eventos": {
+      "get": {
+        "summary": "Listar eventos del calendario por mes",
+        "parameters": [
+          {
+            "name": "mes",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" }
+          }
+        ],
+        "responses": { "200": { "description": "Lista de eventos" } }
+      }
+    },
+    "/api/dashboard-kpis": {
+      "get": {
+        "summary": "Obtener indicadores del dashboard",
+        "responses": { "200": { "description": "Indicadores" } }
+      }
+    },
+    "/api/sidebar-metrics": {
+      "get": {
+        "summary": "Obtener métricas de navegación",
+        "responses": { "200": { "description": "Métricas" } }
+      }
+    },
+    "/api/roles": {
+      "get": {
+        "summary": "Listar roles (solo administrador)",
+        "responses": { "200": { "description": "Lista de roles" } }
+      }
+    },
+    "/api/usuarios": {
+      "get": {
+        "summary": "Listar usuarios (solo administrador)",
+        "responses": { "200": { "description": "Lista de usuarios" } }
+      },
+      "post": {
+        "summary": "Crear usuario con contraseña hash (solo administrador)",
+        "responses": { "201": { "description": "Usuario creado" } }
+      }
+    },
+    "/api/usuarios/evaluadores": {
+      "get": {
+        "summary": "Listar profesionales evaluadores",
+        "responses": { "200": { "description": "Lista de evaluadores" } }
+      }
+    }
+  }
+}

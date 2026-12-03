@@ -85,7 +85,8 @@ describe("EvaluacionesPage", () => {
 
     expect(await screen.findByText("Luis Soto")).not.toBeNull();
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3001/api/evaluaciones/asignadas?correo=admin@aquachile.cl"
+      "http://localhost:3001/api/evaluaciones/asignadas",
+      expect.objectContaining({ headers: expect.any(Headers) })
     );
   });
 

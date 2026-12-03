@@ -4,6 +4,11 @@ const Module = require('node:module');
 const path = require('node:path');
 const { once } = require('node:events');
 const { after, before, beforeEach, test } = require('node:test');
+const jwt = require('jsonwebtoken');
+const { hashPassword, isPasswordHash, verifyPassword } = require('./services/passwordService');
+const { createAccessToken } = require('./middleware/auth');
+
+process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-authentication';
 
 let queryHandler = async () => ({ rows: [], rowCount: 0 });
 const queryCalls = [];
@@ -75,9 +80,10 @@ after(async () => {
   }
 });
 
-async function request(route, { method = 'GET', json, body } = {}) {
+async function request(route, { method = 'GET', json, body, token } = {}) {
   const headers = {};
   let requestBody = body;
+  if (token) headers.Authorization = `Bearer ${token}`;
   if (json !== undefined) {
     headers['Content-Type'] = 'application/json';
     requestBody = JSON.stringify(json);
@@ -85,6 +91,14 @@ async function request(route, { method = 'GET', json, body } = {}) {
 
   const response = await fetch(`${baseUrl}${route}`, { method, headers, body: requestBody });
   return { status: response.status, body: await response.json() };
+}
+
+function createToken(id, rol) {
+  return createAccessToken({
+    id,
+    correo: `user${id}@example.test`,
+    rol
+  });
 }
 
 test('devuelve las evaluaciones en proceso al administrador', async () => {
@@ -96,15 +110,26 @@ test('devuelve las evaluaciones en proceso al administrador', async () => {
   }];
   queryHandler = async () => ({ rows: evaluations, rowCount: evaluations.length });
 
-  const response = await request(
-    '/api/evaluaciones/asignadas?correo=admin%40aquachile.cl'
-  );
+  const response = await request('/api/evaluaciones/asignadas', {
+    token: createToken(4, 'Administrador académico')
+  });
 
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, evaluations);
   assert.match(queryCalls[0].sql, /s\.estado = 'En proceso'/);
-  assert.match(queryCalls[0].sql, /viewer_role\.nombre = 'Administrador académico'/);
-  assert.deepEqual(queryCalls[0].params, ['admin@aquachile.cl']);
+  assert.match(queryCalls[0].sql, /\$1::boolean OR u\.id = \$2/);
+  assert.deepEqual(queryCalls[0].params, [true, 4]);
+});
+
+test('limita las evaluaciones del profesional a su propio usuario autenticado', async () => {
+  queryHandler = async () => ({ rows: [], rowCount: 0 });
+
+  const response = await request('/api/evaluaciones/asignadas?correo=admin%40example.test', {
+    token: createToken(3, 'Profesional Evaluador')
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(queryCalls[0].params, [false, 3]);
 });
 
 test('devuelve candidatos activos junto con el indicador de solicitud', async () => {
@@ -115,7 +140,9 @@ test('devuelve candidatos activos junto con el indicador de solicitud', async ()
   }];
   queryHandler = async () => ({ rows: candidates, rowCount: candidates.length });
 
-  const response = await request('/api/candidatos');
+  const response = await request('/api/candidatos', {
+    token: createToken(1, 'Analista de Reclutamiento')
+  });
 
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, candidates);
@@ -123,10 +150,50 @@ test('devuelve candidatos activos junto con el indicador de solicitud', async ()
   assert.match(queryCalls[0].sql, /as tiene_solicitud/i);
 });
 
+test('rechaza solicitudes privadas sin JWT antes de consultar la base de datos', async () => {
+  const response = await request('/api/candidatos');
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(response.body, { error: 'Se requiere autenticación.' });
+  assert.equal(queryCalls.length, 0);
+});
+
+test('requiere JWT para descargar un CV desde uploads', async () => {
+  const response = await request('/uploads/cvs/archivo-inexistente.pdf');
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(response.body, { error: 'Se requiere autenticación.' });
+});
+
+test('rechaza a un rol sin permisos para administrar usuarios', async () => {
+  const response = await request('/api/usuarios', {
+    token: createToken(3, 'Profesional Evaluador')
+  });
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(response.body, {
+    error: 'No tienes permisos para acceder a este recurso.'
+  });
+  assert.equal(queryCalls.length, 0);
+});
+
+test('rechaza tokens expirados', async () => {
+  const token = jwt.sign(
+    { rol: 'Analista de Reclutamiento' },
+    process.env.JWT_SECRET,
+    { subject: '1', expiresIn: -1 }
+  );
+  const response = await request('/api/candidatos', { token });
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(response.body, { error: 'Token inválido o expirado.' });
+});
+
 test('rechaza crear una solicitud si el candidato ya tiene una solicitud', async () => {
   const response = await request('/api/solicitudes', {
     method: 'POST',
-    json: { candidato_id: 8 }
+    json: { candidato_id: 8 },
+    token: createToken(1, 'Analista de Reclutamiento')
   });
 
   assert.equal(response.status, 409);
@@ -168,7 +235,7 @@ test('guarda la postulación aunque falle el análisis de IA', async () => {
   const originalConsoleError = console.error;
   console.error = () => {};
   try {
-    const response = await request('/api/solicitudes', { method: 'POST', body: form });
+    const response = await request('/api/postulaciones', { method: 'POST', body: form });
 
     assert.equal(response.status, 201);
     assert.equal(candidateSaved, true);
@@ -191,4 +258,104 @@ test('rechaza el inicio de sesión con credenciales inválidas', async () => {
 
   assert.equal(response.status, 401);
   assert.deepEqual(response.body, { error: 'Correo o contraseña incorrectos' });
+});
+
+test('inicia sesión con bcrypt y devuelve un JWT sin exponer el hash', async () => {
+  const passwordHash = await hashPassword('password123');
+  queryHandler = async () => ({
+    rows: [{
+      id: 9,
+      nombre_completo: 'Usuario de prueba',
+      correo: 'usuario@example.test',
+      password: passwordHash,
+      rol: 'Administrador académico'
+    }],
+    rowCount: 1
+  });
+
+  const response = await request('/api/login', {
+    method: 'POST',
+    json: { correo: 'usuario@example.test', password: 'password123' }
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(typeof response.body.token, 'string');
+  assert.deepEqual(response.body.usuario, {
+    id: 9,
+    nombre_completo: 'Usuario de prueba',
+    correo: 'usuario@example.test',
+    rol: 'Administrador académico'
+  });
+  assert.equal(Object.hasOwn(response.body, 'password'), false);
+  assert.match(queryCalls[0].sql, /WHERE u\.correo = \$1/);
+});
+
+test('convierte a bcrypt una contraseña antigua al iniciar sesión correctamente', async () => {
+  let upgradedPassword;
+  queryHandler = async (sql, params) => {
+    if (sql.includes('FROM Usuario u')) {
+      return {
+        rows: [{
+          id: 11,
+          nombre_completo: 'Usuario legado',
+          correo: 'legado@example.test',
+          password: 'password123',
+          rol: 'Analista de Reclutamiento'
+        }],
+        rowCount: 1
+      };
+    }
+    if (sql.includes('UPDATE Usuario SET password')) {
+      upgradedPassword = params[0];
+      return { rows: [], rowCount: 1 };
+    }
+    throw new Error('Consulta inesperada durante la prueba.');
+  };
+
+  const response = await request('/api/login', {
+    method: 'POST',
+    json: { correo: 'legado@example.test', password: 'password123' }
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(isPasswordHash(upgradedPassword), true);
+  assert.equal(await verifyPassword('password123', upgradedPassword), true);
+  assert.equal(queryCalls.length, 2);
+});
+
+test('guarda con bcrypt las contraseñas de usuarios nuevos', async () => {
+  let insertedPassword;
+  queryHandler = async (sql, params) => {
+    if (sql.includes('SELECT id FROM Usuario')) {
+      return { rows: [], rowCount: 0 };
+    }
+    if (sql.includes('INSERT INTO Usuario')) {
+      insertedPassword = params[2];
+      return { rows: [{ id: 12, nombre_completo: 'Usuario nuevo' }], rowCount: 1 };
+    }
+    throw new Error('Consulta inesperada durante la prueba.');
+  };
+
+  const response = await request('/api/usuarios', {
+    method: 'POST',
+    json: {
+      nombre_completo: 'Usuario nuevo',
+      correo: 'nuevo@example.test',
+      password: 'password123',
+      rol_id: 2
+    },
+    token: createToken(4, 'Administrador académico')
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(isPasswordHash(insertedPassword), true);
+  assert.equal(await verifyPassword('password123', insertedPassword), true);
+});
+
+test('sirve Swagger UI con la especificación de la API', async () => {
+  const response = await fetch(`${baseUrl}/api-docs/`);
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(html, /swagger-ui/);
 });

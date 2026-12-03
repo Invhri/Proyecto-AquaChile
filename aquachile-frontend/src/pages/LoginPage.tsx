@@ -6,6 +6,7 @@ export default function LoginPage() {
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [recordarEquipo, setRecordarEquipo] = useState(false);
   
   // Nuevo estado para controlar la visibilidad de la contraseña
   const [mostrarPassword, setMostrarPassword] = useState(false);
@@ -31,16 +32,23 @@ export default function LoginPage() {
         throw new Error(errorData.error || "Credenciales inválidas");
       }
 
-      const usuarioDB = await response.json();
+      const { token, usuario } = await response.json();
       setError("");
+      if (recordarEquipo) {
+        localStorage.setItem("access_token", token);
+        sessionStorage.removeItem("access_token");
+      } else {
+        sessionStorage.setItem("access_token", token);
+        localStorage.removeItem("access_token");
+      }
       
       // Guardamos los datos reales extraídos de PostgreSQL
       localStorage.setItem(
         "usuario_autenticado",
-        JSON.stringify({ 
-          nombre: usuarioDB.nombre_completo, 
-          correo: usuarioDB.correo, 
-          rol: usuarioDB.rol 
+        JSON.stringify({
+          nombre: usuario.nombre_completo,
+          correo: usuario.correo,
+          rol: usuario.rol
         })
       );
       navigate("/dashboard");
@@ -136,7 +144,11 @@ export default function LoginPage() {
             {/* Opciones extra */}
             <div className="opciones-extra">
               <label className="checkbox-recordar">
-                <input type="checkbox" defaultChecked />
+                <input
+                  type="checkbox"
+                  checked={recordarEquipo}
+                  onChange={(event) => setRecordarEquipo(event.target.checked)}
+                />
                 <span>Recordar este equipo</span>
               </label>
               <div className="indicador-ssl">
