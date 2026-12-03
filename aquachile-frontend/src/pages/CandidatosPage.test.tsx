@@ -180,7 +180,10 @@ describe("CandidatosPage", () => {
     expect(await screen.findByText("Descartado | Fecha: 03-11-2026")).not.toBeNull();
     expect(fetchMock).toHaveBeenCalledWith(
       "http://localhost:3001/api/candidatos/1/descartar",
-      { method: "PATCH" }
+      expect.objectContaining({
+        method: "PATCH",
+        headers: expect.any(Headers)
+      })
     );
     expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining("Candidato descartado"));
   });

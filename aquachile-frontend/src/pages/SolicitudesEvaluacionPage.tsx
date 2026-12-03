@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
+import { apiFetch } from "../utils/api";
 import "../styles.css";
 
 type AssignmentSelection = {
@@ -18,13 +19,13 @@ export default function SolicitudesEvaluacionPage() {
   useEffect(() => {
     const fetchSolicitudes = async () => {
       try {
-        const res = await fetch('http://localhost:3001/api/solicitudes/pendientes');
+        const res = await apiFetch('http://localhost:3001/api/solicitudes/pendientes');
         if (res.ok) setSolicitudes(await res.json());
       } catch (err) { console.error("Error al cargar solicitudes:", err); }
     };
     const fetchEvaluadores = async () => {
       try {
-        const res = await fetch('http://localhost:3001/api/usuarios/evaluadores');
+        const res = await apiFetch('http://localhost:3001/api/usuarios/evaluadores');
         if (res.ok) setEvaluadores(await res.json());
       } catch (err) { console.error("Error al cargar evaluadores:", err); }
     };
@@ -65,7 +66,7 @@ export default function SolicitudesEvaluacionPage() {
     }
 
     try {
-      const res = await fetch('http://localhost:3001/api/solicitudes/asignar', {
+      const res = await apiFetch('http://localhost:3001/api/solicitudes/asignar', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

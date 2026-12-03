@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
+import { apiFetch } from "../utils/api";
 import "../styles.css";
 
 export default function EvaluacionesPage() {
@@ -11,11 +12,9 @@ export default function EvaluacionesPage() {
   const [observaciones, setObservaciones] = useState("");
 
   useEffect(() => {
-    const auth = JSON.parse(localStorage.getItem("usuario_autenticado") || "{}");
     const fetchEvaluaciones = async () => {
-      if (!auth.correo) return;
       try {
-        const res = await fetch(`http://localhost:3001/api/evaluaciones/asignadas?correo=${auth.correo}`);
+        const res = await apiFetch('http://localhost:3001/api/evaluaciones/asignadas');
         if (res.ok) setEvaluaciones(await res.json());
       } catch (err) { console.error("Error al cargar evaluaciones:", err); }
     };
@@ -34,7 +33,7 @@ export default function EvaluacionesPage() {
     if (!confirmar) return;
     
     try {
-      const res = await fetch('http://localhost:3001/api/evaluaciones', {
+      const res = await apiFetch('http://localhost:3001/api/evaluaciones', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ solicitud_id: evaluacionActiva.id, resultado, observaciones })

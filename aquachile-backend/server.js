@@ -5,6 +5,10 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
+const swaggerUi = require('swagger-ui-express');
+const swaggerDocument = require('./docs/openapi.json');
+const { authenticateToken, authorizeRoles, createAccessToken } = require('./middleware/auth');
+const { hashPassword, isPasswordHash, verifyPassword } = require('./services/passwordService');
 const resendService = require('./services/resendService');
 const aiService = require('./services/aiService');
 const driveService = require('./services/driveService');
@@ -13,6 +17,7 @@ const calendarService = require('./services/calendarService');
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 // ==========================================
 // CONFIGURACIÓN DE MULTER (ARCHIVOS Y CVS)
@@ -23,8 +28,8 @@ if (!fs.existsSync(cvDir)) {
   fs.mkdirSync(cvDir, { recursive: true });
 }
 
-// Exponer la carpeta uploads para poder descargar los CVs desde el frontend
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Los CV contienen datos personales y solo deben descargarse con una sesión válida.
+app.use('/uploads', authenticateToken, express.static(path.join(__dirname, 'uploads')));
 
 // Configuración de Multer para renombrar y guardar el archivo
 const storage = multer.diskStorage({
@@ -96,99 +101,11 @@ function getCalendarMonthRange(month) {
 // ENDPOINTS
 // ==========================================
 
-app.get('/api/test-db', async (req, res) => {
+const recruiterRoles = ['Administrador académico', 'Analista de Reclutamiento'];
+const evaluationRoles = ['Administrador académico', 'Profesional Evaluador'];
+
+async function processCandidateApplication(req, res) {
   try {
-    const result = await pool.query('SELECT NOW()');
-    res.json({ mensaje: 'Conexión exitosa a PostgreSQL', tiempo: result.rows[0] });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/calendario/eventos', async (req, res) => {
-  const dateRange = getCalendarMonthRange(req.query.mes);
-  if (!dateRange) {
-    return res.status(400).json({ error: 'El mes debe tener el formato YYYY-MM.' });
-  }
-
-  try {
-    const eventos = await calendarService.listarEventos(dateRange);
-    res.json(eventos.map((evento) => ({
-      id: evento.id,
-      summary: evento.summary,
-      description: evento.description,
-      start: evento.start,
-      end: evento.end
-    })));
-  } catch (err) {
-    console.error('Error al consultar eventos de Calendar:', err.message);
-    res.status(500).json({ error: 'No se pudo cargar el calendario.' });
-  }
-});
-
-// GET /api/candidatos - Obtiene el directorio de candidatos general con el flag de si tiene solicitud
-app.get('/api/candidatos', async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv,
-             c.etiquetas_ia, cg.nombre AS cargo_postulado,
-             EXISTS(SELECT 1 FROM Solicitud s WHERE s.Candidato_id = c.id) as tiene_solicitud
-      FROM Candidato c 
-      INNER JOIN Cargo cg ON c.Cargo_id = cg.id 
-      WHERE c.estado = 'En consideración'
-      ORDER BY c.id DESC
-    `);
-    res.json(result.rows);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: 'Error al obtener candidatos' });
-  }
-});
-
-// GET /api/candidatos/aprobados - Candidatos que aprobaron la evaluación psicolaboral
-app.get('/api/candidatos/aprobados', async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv, c.etiquetas_ia,
-             cg.nombre AS cargo_postulado
-      FROM Candidato c
-      INNER JOIN Cargo cg ON c.Cargo_id = cg.id
-      WHERE c.estado = 'Aprobado'
-      ORDER BY c.id DESC
-    `);
-    res.json(result.rows);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: 'Error al obtener candidatos aprobados' });
-  }
-});
-
-// POST /api/solicitudes - Genera la solicitud de evaluación (y el candidato si viene desde el formulario)
-app.post('/api/solicitudes', handleCvUpload, async (req, res) => {
-  try {
-    // Caso 1: Si solo viene el candidato_id (Lógica para candidatos ya existentes desde CandidatosPage)
-    if (req.body.candidato_id) {
-      const nuevaSolicitud = await pool.query(
-        `INSERT INTO Solicitud (fecha_creacion, estado, Candidato_id)
-         SELECT CURRENT_DATE, 'Pendiente', c.id
-         FROM Candidato c
-         WHERE c.id = $1
-           AND c.estado = 'En consideración'
-           AND NOT EXISTS (
-             SELECT 1 FROM Solicitud s WHERE s.Candidato_id = c.id
-           )
-         RETURNING *`,
-        [req.body.candidato_id]
-      );
-      if (nuevaSolicitud.rowCount === 0) {
-        return res.status(409).json({
-          error: 'El candidato ya tiene una solicitud o no está en consideración.'
-        });
-      }
-      return res.status(201).json(nuevaSolicitud.rows[0]);
-    }
-
-    // Caso 2: Viene del formulario público/interno con CV adjunto
     const { nombreCandidato, correoCandidato, telefonoCandidato, nombreCargo, origen } = req.body;
     const cvFileName = req.file ? req.file.filename : null;
 
@@ -196,7 +113,6 @@ app.post('/api/solicitudes', handleCvUpload, async (req, res) => {
       return res.status(400).json({ error: 'El archivo CV es obligatorio' });
     }
 
-    // A. Buscar el ID del Cargo por el nombre que seleccionó en el formulario
     const cargoRes = await pool.query('SELECT id FROM Cargo WHERE nombre = $1', [nombreCargo]);
     if (cargoRes.rows.length === 0) {
       return res.status(400).json({ error: 'El cargo seleccionado no existe en la base de datos' });
@@ -205,9 +121,8 @@ app.post('/api/solicitudes', handleCvUpload, async (req, res) => {
 
     await driveService.saveCvToDrive(req.file, nombreCandidato);
 
-    // B. Insertar el Candidato
     const candidateInsert = await pool.query(
-      `INSERT INTO Candidato (nombre_completo, correo, telefono, ruta_cv, origen, Cargo_id) 
+      `INSERT INTO Candidato (nombre_completo, correo, telefono, ruta_cv, origen, Cargo_id)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [nombreCandidato, correoCandidato, telefonoCandidato, cvFileName, origen || 'Externo', cargoId]
     );
@@ -251,20 +166,139 @@ app.post('/api/solicitudes', handleCvUpload, async (req, res) => {
       console.error('La postulación se guardó, pero no se pudo enviar el correo de confirmación:', emailError.message);
     }
 
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Postulación y CV guardados con éxito en la base general',
       emailSent,
       aiAnalysisComplete,
       ...(!aiAnalysisComplete ? { aiAnalysisMessage } : {})
     });
   } catch (err) {
-    console.error("Error al procesar la solicitud:", err.message);
-    res.status(500).json({ error: 'Error del servidor al procesar la solicitud' });
+    console.error('Error al procesar la solicitud:', err.message);
+    return res.status(500).json({ error: 'Error del servidor al procesar la solicitud' });
+  }
+}
+
+app.get('/api/test-db', authenticateToken, authorizeRoles('Administrador académico'), async (req, res) => {
+  try {
+    const result = await pool.query('SELECT NOW()');
+    res.json({ mensaje: 'Conexión exitosa a PostgreSQL', tiempo: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
+app.get('/api/calendario/eventos', authenticateToken, async (req, res) => {
+  const dateRange = getCalendarMonthRange(req.query.mes);
+  if (!dateRange) {
+    return res.status(400).json({ error: 'El mes debe tener el formato YYYY-MM.' });
+  }
+
+  try {
+    const eventos = await calendarService.listarEventos(dateRange);
+    res.json(eventos.map((evento) => ({
+      id: evento.id,
+      summary: evento.summary,
+      description: evento.description,
+      start: evento.start,
+      end: evento.end
+    })));
+  } catch (err) {
+    console.error('Error al consultar eventos de Calendar:', err.message);
+    res.status(500).json({ error: 'No se pudo cargar el calendario.' });
+  }
+});
+
+// GET /api/candidatos - Obtiene el directorio de candidatos general con el flag de si tiene solicitud
+app.get('/api/candidatos', authenticateToken, authorizeRoles(...recruiterRoles), async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv,
+             c.etiquetas_ia, cg.nombre AS cargo_postulado,
+             EXISTS(SELECT 1 FROM Solicitud s WHERE s.Candidato_id = c.id) as tiene_solicitud
+      FROM Candidato c 
+      INNER JOIN Cargo cg ON c.Cargo_id = cg.id 
+      WHERE c.estado = 'En consideración'
+      ORDER BY c.id DESC
+    `);
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).json({ error: 'Error al obtener candidatos' });
+  }
+});
+
+// GET /api/candidatos/aprobados - Candidatos que aprobaron la evaluación psicolaboral
+app.get('/api/candidatos/aprobados', authenticateToken, authorizeRoles(...recruiterRoles), async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv, c.etiquetas_ia,
+             cg.nombre AS cargo_postulado
+      FROM Candidato c
+      INNER JOIN Cargo cg ON c.Cargo_id = cg.id
+      WHERE c.estado = 'Aprobado'
+      ORDER BY c.id DESC
+    `);
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).json({ error: 'Error al obtener candidatos aprobados' });
+  }
+});
+
+// POST /api/solicitudes - Genera la solicitud de evaluación (y el candidato si viene desde el formulario)
+app.post(
+  '/api/postulaciones',
+  handleCvUpload,
+  (req, res, next) => {
+    if (req.body.origen !== 'Externo' || !req.file) {
+      return res.status(400).json({ error: 'La postulación pública requiere un CV y origen Externo.' });
+    }
+    return next();
+  },
+  processCandidateApplication
+);
+
+app.post(
+  '/api/solicitudes',
+  authenticateToken,
+  authorizeRoles(...recruiterRoles),
+  handleCvUpload,
+  async (req, res) => {
+    try {
+      if (req.body.candidato_id) {
+        const nuevaSolicitud = await pool.query(
+          `INSERT INTO Solicitud (fecha_creacion, estado, Candidato_id)
+           SELECT CURRENT_DATE, 'Pendiente', c.id
+           FROM Candidato c
+           WHERE c.id = $1
+             AND c.estado = 'En consideración'
+             AND NOT EXISTS (
+               SELECT 1 FROM Solicitud s WHERE s.Candidato_id = c.id
+             )
+           RETURNING *`,
+          [req.body.candidato_id]
+        );
+        if (nuevaSolicitud.rowCount === 0) {
+          return res.status(409).json({
+            error: 'El candidato ya tiene una solicitud o no está en consideración.'
+          });
+        }
+        return res.status(201).json(nuevaSolicitud.rows[0]);
+      }
+
+      if (req.file && req.body.origen !== 'Interno') {
+        return res.status(400).json({ error: 'Las postulaciones internas deben indicar origen Interno.' });
+      }
+      return processCandidateApplication(req, res);
+    } catch (err) {
+      console.error('Error al procesar la solicitud:', err.message);
+      return res.status(500).json({ error: 'Error del servidor al procesar la solicitud' });
+    }
+  }
+);
+
 // GET /api/candidatos/archivados - Descartados o reprobados durante el último mes
-app.get('/api/candidatos/archivados', async (req, res) => {
+app.get('/api/candidatos/archivados', authenticateToken, authorizeRoles(...recruiterRoles), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv,
@@ -285,7 +319,7 @@ app.get('/api/candidatos/archivados', async (req, res) => {
 });
 
 // PATCH /api/candidatos/:id/descartar - Marca como descartado sin eliminar su historial
-app.patch('/api/candidatos/:id/descartar', async (req, res) => {
+app.patch('/api/candidatos/:id/descartar', authenticateToken, authorizeRoles(...recruiterRoles), async (req, res) => {
   const { id } = req.params;
   try {
     const result = await pool.query(`
@@ -328,7 +362,7 @@ app.patch('/api/candidatos/:id/descartar', async (req, res) => {
 });
 
 // GET /api/solicitudes/pendientes - Lista solicitudes que no tienen evaluador
-app.get('/api/solicitudes/pendientes', async (req, res) => {
+app.get('/api/solicitudes/pendientes', authenticateToken, authorizeRoles(...recruiterRoles), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT s.id, c.nombre_completo AS candidato_nombre, cg.nombre AS cargo,
@@ -347,7 +381,7 @@ app.get('/api/solicitudes/pendientes', async (req, res) => {
 });
 
 // GET /api/usuarios/evaluadores - Trae dinámicamente usuarios con Rol 'Profesional Evaluador'
-app.get('/api/usuarios/evaluadores', async (req, res) => {
+app.get('/api/usuarios/evaluadores', authenticateToken, authorizeRoles(...recruiterRoles), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT u.id, u.nombre_completo 
@@ -363,7 +397,7 @@ app.get('/api/usuarios/evaluadores', async (req, res) => {
 });
 
 // PUT /api/solicitudes/asignar - Asigna el evaluador a la solicitud
-app.put('/api/solicitudes/asignar', async (req, res) => {
+app.put('/api/solicitudes/asignar', authenticateToken, authorizeRoles(...recruiterRoles), async (req, res) => {
   const { solicitud_id, evaluador_id, fecha, hora } = req.body;
   const solicitudId = Number(solicitud_id);
   const evaluadorId = Number(evaluador_id);
@@ -487,8 +521,8 @@ app.put('/api/solicitudes/asignar', async (req, res) => {
 });
 
 // GET /api/evaluaciones/asignadas - Trae las solicitudes del evaluador o todas para el administrador
-app.get('/api/evaluaciones/asignadas', async (req, res) => {
-  const { correo } = req.query;
+app.get('/api/evaluaciones/asignadas', authenticateToken, authorizeRoles(...evaluationRoles), async (req, res) => {
+  const isAdministrator = req.auth.rol === 'Administrador académico';
   try {
     const result = await pool.query(`
       SELECT s.id, c.nombre_completo AS candidato_nombre, cg.nombre AS cargo,
@@ -499,18 +533,9 @@ app.get('/api/evaluaciones/asignadas', async (req, res) => {
       INNER JOIN Cargo cg ON c.Cargo_id = cg.id
       INNER JOIN Usuario u ON s.Usuario_Responsable_id = u.id
       WHERE s.estado = 'En proceso'
-        AND (
-          u.correo = $1
-          OR EXISTS (
-            SELECT 1
-            FROM Usuario viewer_user
-            INNER JOIN Rol viewer_role ON viewer_user.Rol_id = viewer_role.id
-            WHERE viewer_user.correo = $1
-              AND viewer_role.nombre = 'Administrador académico'
-          )
-        )
+        AND ($1::boolean OR u.id = $2)
       ORDER BY s.id ASC
-    `, [correo]);
+    `, [isAdministrator, req.auth.userId]);
     res.json(result.rows);
   } catch (err) {
     console.error(err.message);
@@ -519,7 +544,7 @@ app.get('/api/evaluaciones/asignadas', async (req, res) => {
 });
 
 // POST /api/evaluaciones - Guarda el resultado y finaliza la solicitud
-app.post('/api/evaluaciones', async (req, res) => {
+app.post('/api/evaluaciones', authenticateToken, authorizeRoles(...evaluationRoles), async (req, res) => {
   const { solicitud_id, resultado, observaciones } = req.body;
   const solicitudId = Number(solicitud_id);
 
@@ -540,9 +565,11 @@ app.post('/api/evaluaciones', async (req, res) => {
       `SELECT s.id, s.Candidato_id, c.nombre_completo, c.correo
        FROM Solicitud s
        INNER JOIN Candidato c ON c.id = s.Candidato_id
-       WHERE s.id = $1 AND s.estado = 'En proceso'
+       WHERE s.id = $1
+         AND s.estado = 'En proceso'
+         AND ($2::boolean OR s.Usuario_Responsable_id = $3)
        FOR UPDATE OF s`,
-      [solicitudId]
+      [solicitudId, req.auth.rol === 'Administrador académico', req.auth.userId]
     );
 
     if (solicitud.rowCount === 0) {
@@ -592,7 +619,7 @@ app.post('/api/evaluaciones', async (req, res) => {
 });
 
 // GET /api/sidebar-metrics - Métricas dinámicas para el Sidebar
-app.get('/api/sidebar-metrics', async (req, res) => {
+app.get('/api/sidebar-metrics', authenticateToken, async (req, res) => {
   try {
     const candidatos = await pool.query("SELECT COUNT(*) FROM Candidato WHERE estado = 'En consideración'");
     const solicitudesActivas = await pool.query("SELECT COUNT(*) FROM Solicitud WHERE estado = 'Pendiente'");
@@ -630,7 +657,7 @@ app.get('/api/sidebar-metrics', async (req, res) => {
 });
 
 // GET /api/dashboard-kpis - Conteo exacto y Porcentajes
-app.get('/api/dashboard-kpis', async (req, res) => {
+app.get('/api/dashboard-kpis', authenticateToken, async (req, res) => {
   try {
     const candidatosRes = await pool.query('SELECT COUNT(*) FROM Candidato');
     const solTotalesRes = await pool.query('SELECT COUNT(*) FROM Solicitud');
@@ -667,17 +694,36 @@ app.post('/api/login', async (req, res) => {
   const { correo, password } = req.body;
   try {
     const result = await pool.query(
-      `SELECT u.id, u.nombre_completo, u.correo, r.nombre AS rol 
+      `SELECT u.id, u.nombre_completo, u.correo, u.password, r.nombre AS rol
        FROM Usuario u 
        INNER JOIN Rol r ON u.Rol_id = r.id 
-       WHERE u.correo = $1 AND u.password = $2`,
-      [correo, password]
+       WHERE u.correo = $1`,
+      [correo]
     );
 
-    if (result.rows.length === 0) {
+    const user = result.rows[0];
+    if (!user || !(await verifyPassword(password, user.password))) {
       return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
     }
-    res.json(result.rows[0]);
+
+    if (!isPasswordHash(user.password)) {
+      const passwordHash = await hashPassword(password);
+      await pool.query(
+        'UPDATE Usuario SET password = $1 WHERE id = $2 AND password = $3',
+        [passwordHash, user.id, user.password]
+      );
+    }
+
+    const token = createAccessToken(user);
+    res.json({
+      token,
+      usuario: {
+        id: user.id,
+        nombre_completo: user.nombre_completo,
+        correo: user.correo,
+        rol: user.rol
+      }
+    });
   } catch (err) {
     console.error(err.message);
     res.status(500).json({ error: 'Error del servidor al intentar iniciar sesión' });
@@ -688,7 +734,7 @@ app.post('/api/login', async (req, res) => {
 // ==========================================
 
 // GET /api/roles - Obtener lista de roles para el select del formulario
-app.get('/api/roles', async (req, res) => {
+app.get('/api/roles', authenticateToken, authorizeRoles('Administrador académico'), async (req, res) => {
   try {
     const result = await pool.query('SELECT id, nombre FROM Rol ORDER BY id ASC');
     res.json(result.rows);
@@ -699,7 +745,7 @@ app.get('/api/roles', async (req, res) => {
 });
 
 // GET /api/usuarios - Obtener la lista de usuarios registrados
-app.get('/api/usuarios', async (req, res) => {
+app.get('/api/usuarios', authenticateToken, authorizeRoles('Administrador académico'), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT u.id, u.nombre_completo, u.correo, r.nombre AS rol 
@@ -715,8 +761,11 @@ app.get('/api/usuarios', async (req, res) => {
 });
 
 // POST /api/usuarios - Crear un nuevo usuario
-app.post('/api/usuarios', async (req, res) => {
+app.post('/api/usuarios', authenticateToken, authorizeRoles('Administrador académico'), async (req, res) => {
   const { nombre_completo, correo, password, rol_id } = req.body;
+  if (typeof password !== 'string' || password.length < 8) {
+    return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
+  }
   try {
     // Verificar si el correo ya está en uso
     const userExists = await pool.query('SELECT id FROM Usuario WHERE correo = $1', [correo]);
@@ -724,10 +773,10 @@ app.post('/api/usuarios', async (req, res) => {
       return res.status(400).json({ error: 'El correo ya está registrado en el sistema' });
     }
 
-    // Insertar el nuevo usuario (Guardamos la password en texto plano como lo has estado haciendo para las pruebas)
+    const passwordHash = await hashPassword(password);
     const newUser = await pool.query(
       'INSERT INTO Usuario (nombre_completo, correo, password, Rol_id) VALUES ($1, $2, $3, $4) RETURNING id, nombre_completo',
-      [nombre_completo, correo, password, rol_id]
+      [nombre_completo, correo, passwordHash, rol_id]
     );
     res.status(201).json({ mensaje: 'Usuario creado con éxito', usuario: newUser.rows[0] });
   } catch (err) {

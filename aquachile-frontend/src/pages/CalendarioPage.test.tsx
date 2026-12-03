@@ -34,7 +34,8 @@ describe("CalendarioPage", () => {
     expect(await screen.findByText("Cargo: Analista")).not.toBeNull();
     expect(screen.queryByRole("button", { name: /editar|crear/i })).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith(
-      `http://localhost:3001/api/calendario/eventos?mes=${month}`
+      `http://localhost:3001/api/calendario/eventos?mes=${month}`,
+      expect.objectContaining({ headers: expect.any(Headers) })
     );
   });
 

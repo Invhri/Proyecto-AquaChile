@@ -102,7 +102,7 @@ INSERT INTO Rol (nombre) VALUES
 ('Jefatura o contraparte simulada');
 
 INSERT INTO Usuario (nombre_completo, correo, password, Rol_id) VALUES
-('Carmen Analista', 'carmen.analista@ficticio.cl', 'password123', 2),
-('Roberto Evaluador', 'roberto.evaluador@ficticio.cl', 'password123', 3),
-('Lucía Psicóloga', 'lucia.psicologa@ficticio.cl', 'password123', 3),
-('Admin Pruebas', 'admin@ficticio.cl', 'password123', 1);
+('Carmen Analista', 'carmen.analista@ficticio.cl', '$2b$12$0gX82EkeluezGok.pChlnuXWNvviKRAIirKtS4ariSaUigHoZqQL6', 2),
+('Roberto Evaluador', 'roberto.evaluador@ficticio.cl', '$2b$12$8yv2gPREkXbhH1kuIA455u5GZlPRUA8UjE4OCBp4AyJEJd7ex8gzy', 3),
+('Lucía Psicóloga', 'lucia.psicologa@ficticio.cl', '$2b$12$EISWS8KeoN18cXkyDIDCz.yykayyy5xO8t/u6lfJKau49OXUibZfm', 3),
+('Admin Pruebas', 'admin@ficticio.cl', '$2b$12$TnMWI2KgMDttty5shbuLIu.NNLoPKaoWugPiDYNNiUQpKMlER/Ovu', 1);
