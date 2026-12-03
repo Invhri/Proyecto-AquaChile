@@ -6,6 +6,8 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
 const resendService = require('./services/resendService');
+const driveService = require('./services/driveService');
+const calendarService = require('./services/calendarService');
 
 const app = express();
 app.use(cors());
@@ -35,6 +37,47 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
+const evaluationDurationMinutes = 60;
+
+function getEvaluationSchedule(fecha, hora) {
+  if (
+    typeof fecha !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)
+    || typeof hora !== 'string'
+    || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hora)
+  ) {
+    return null;
+  }
+
+  const start = new Date(`${fecha}T${hora}:00.000Z`);
+  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 16) !== `${fecha}T${hora}`) {
+    return null;
+  }
+
+  const end = new Date(start.getTime() + evaluationDurationMinutes * 60 * 1000);
+  return {
+    fechaInicio: start.toISOString().slice(0, 19),
+    fechaFin: end.toISOString().slice(0, 19),
+    fechaTexto: `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)}`
+  };
+}
+
+function getCalendarMonthRange(month) {
+  if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return null;
+  }
+
+  const [year, monthNumber] = month.split('-').map(Number);
+  const monthStart = Date.UTC(year, monthNumber - 1, 1);
+  const nextMonthStart = Date.UTC(year, monthNumber, 1);
+  const dayInMilliseconds = 24 * 60 * 60 * 1000;
+
+  return {
+    timeMin: new Date(monthStart - dayInMilliseconds).toISOString(),
+    timeMax: new Date(nextMonthStart + dayInMilliseconds).toISOString()
+  };
+}
+
 // ==========================================
 // ENDPOINTS
 // ==========================================
@@ -45,6 +88,27 @@ app.get('/api/test-db', async (req, res) => {
     res.json({ mensaje: 'Conexión exitosa a PostgreSQL', tiempo: result.rows[0] });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/calendario/eventos', async (req, res) => {
+  const dateRange = getCalendarMonthRange(req.query.mes);
+  if (!dateRange) {
+    return res.status(400).json({ error: 'El mes debe tener el formato YYYY-MM.' });
+  }
+
+  try {
+    const eventos = await calendarService.listarEventos(dateRange);
+    res.json(eventos.map((evento) => ({
+      id: evento.id,
+      summary: evento.summary,
+      description: evento.description,
+      start: evento.start,
+      end: evento.end
+    })));
+  } catch (err) {
+    console.error('Error al consultar eventos de Calendar:', err.message);
+    res.status(500).json({ error: 'No se pudo cargar el calendario.' });
   }
 });
 
@@ -124,6 +188,8 @@ app.post('/api/solicitudes', upload.single('cv'), async (req, res) => {
     }
     const cargoId = cargoRes.rows[0].id;
 
+    await driveService.saveCvToDrive(req.file, nombreCandidato);
+
     // B. Insertar el Candidato
     await pool.query(
       `INSERT INTO Candidato (nombre_completo, correo, telefono, ruta_cv, origen, Cargo_id) 
@@ -186,7 +252,7 @@ app.patch('/api/candidatos/:id/descartar', async (req, res) => {
         AND NOT EXISTS (
           SELECT 1 FROM Solicitud s WHERE s.Candidato_id = c.id
         )
-      RETURNING c.id, c.estado,
+      RETURNING c.id, c.estado, c.nombre_completo, c.correo,
                 TO_CHAR(c.fecha_cierre, 'DD-MM-YYYY') AS fecha_cierre
     `, [id]);
 
@@ -196,9 +262,20 @@ app.patch('/api/candidatos/:id/descartar', async (req, res) => {
       });
     }
 
+    const candidato = result.rows[0];
+    const emailSent = await resendService.sendNonSelectionEmail({
+      to: candidato.correo,
+      candidateName: candidato.nombre_completo
+    });
+
     res.json({
       mensaje: 'Candidato descartado exitosamente',
-      candidato: result.rows[0]
+      emailSent,
+      candidato: {
+        id: candidato.id,
+        estado: candidato.estado,
+        fecha_cierre: candidato.fecha_cierre
+      }
     });
   } catch (err) {
     console.error(err.message);
@@ -243,19 +320,126 @@ app.get('/api/usuarios/evaluadores', async (req, res) => {
 
 // PUT /api/solicitudes/asignar - Asigna el evaluador a la solicitud
 app.put('/api/solicitudes/asignar', async (req, res) => {
-  const { solicitud_id, evaluador_id } = req.body;
-  try {
-    await pool.query(
-      `UPDATE Solicitud 
-       SET Usuario_Responsable_id = $1, estado = 'En proceso' 
-       WHERE id = $2`,
-      [evaluador_id, solicitud_id]
-    );
-    res.json({ mensaje: 'Evaluador asignado correctamente' });
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: 'Error al asignar evaluador' });
+  const { solicitud_id, evaluador_id, fecha, hora } = req.body;
+  const solicitudId = Number(solicitud_id);
+  const evaluadorId = Number(evaluador_id);
+  const schedule = getEvaluationSchedule(fecha, hora);
+
+  if (!Number.isInteger(solicitudId) || solicitudId < 1) {
+    return res.status(400).json({ error: 'La solicitud indicada no es válida.' });
   }
+  if (!Number.isInteger(evaluadorId) || evaluadorId < 1) {
+    return res.status(400).json({ error: 'El evaluador seleccionado no es válido.' });
+  }
+  if (!schedule) {
+    return res.status(400).json({ error: 'Seleccione una fecha y hora válidas para la evaluación.' });
+  }
+
+  let client;
+  let transactionOpen = false;
+  let calendarEvent;
+  let interviewDetails;
+
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionOpen = true;
+
+    const result = await client.query(`
+      SELECT s.id, c.nombre_completo AS candidato_nombre, c.correo AS candidato_correo,
+             c.telefono AS candidato_telefono, cg.nombre AS cargo,
+             u.nombre_completo AS evaluador_nombre, u.correo AS evaluador_correo
+      FROM Solicitud s
+      INNER JOIN Candidato c ON c.id = s.Candidato_id
+      INNER JOIN Cargo cg ON cg.id = c.Cargo_id
+      INNER JOIN Usuario u ON u.id = $2
+      INNER JOIN Rol r ON r.id = u.Rol_id
+      WHERE s.id = $1
+        AND s.Usuario_Responsable_id IS NULL
+        AND s.estado = 'Pendiente'
+        AND r.nombre = 'Profesional Evaluador'
+      FOR UPDATE OF s
+    `, [solicitudId, evaluadorId]);
+
+    if (result.rowCount === 0) {
+      await client.query('ROLLBACK');
+      transactionOpen = false;
+      return res.status(409).json({
+        error: 'La solicitud ya no está pendiente o el usuario no es un evaluador válido.'
+      });
+    }
+
+    interviewDetails = result.rows[0];
+    const description = [
+      `Postulante: ${interviewDetails.candidato_nombre}`,
+      `Correo del postulante: ${interviewDetails.candidato_correo}`,
+      `Teléfono del postulante: ${interviewDetails.candidato_telefono || 'No informado'}`,
+      `Cargo: ${interviewDetails.cargo}`,
+      `Evaluador: ${interviewDetails.evaluador_nombre}`,
+      `Correo del evaluador: ${interviewDetails.evaluador_correo}`,
+      `Fecha: ${schedule.fechaTexto}`,
+      `Hora: ${hora} (America/Santiago)`,
+      `Duración: ${evaluationDurationMinutes} minutos`
+    ].join('\n');
+
+    calendarEvent = await calendarService.crearEntrevista({
+      titulo: `${interviewDetails.evaluador_nombre} - ${interviewDetails.candidato_nombre}`,
+      descripcion: description,
+      fechaInicio: schedule.fechaInicio,
+      fechaFin: schedule.fechaFin
+    });
+
+    const assignment = await client.query(
+      `UPDATE Solicitud
+       SET Usuario_Responsable_id = $1, estado = 'En proceso'
+       WHERE id = $2 AND Usuario_Responsable_id IS NULL AND estado = 'Pendiente'`,
+      [evaluadorId, solicitudId]
+    );
+
+    if (assignment.rowCount === 0) {
+      throw new Error('La solicitud dejó de estar pendiente durante la asignación.');
+    }
+
+    await client.query('COMMIT');
+    transactionOpen = false;
+  } catch (err) {
+    if (transactionOpen && client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Error al revertir la asignación:', rollbackError.message);
+      }
+    }
+
+    if (calendarEvent && calendarEvent.id) {
+      try {
+        await calendarService.eliminarEntrevista(calendarEvent.id);
+      } catch (cleanupError) {
+        console.error('No se pudo eliminar el evento de Calendar tras fallar la asignación:', cleanupError.message);
+      }
+    }
+
+    console.error('Error al asignar la evaluación y crear el evento:', err.message);
+    return res.status(500).json({
+      error: 'No se pudo asignar la evaluación ni crear el evento en Calendar.'
+    });
+  } finally {
+    if (client) client.release();
+  }
+
+  const emailSent = await resendService.sendInterviewEmail({
+    to: interviewDetails.candidato_correo,
+    candidateName: interviewDetails.candidato_nombre,
+    evaluatorName: interviewDetails.evaluador_nombre,
+    cargo: interviewDetails.cargo,
+    fecha: schedule.fechaTexto,
+    hora
+  });
+
+  res.json({
+    mensaje: 'Evaluador asignado y evento de Calendar creado correctamente.',
+    emailSent
+  });
 });
 
 // GET /api/evaluaciones/asignadas - Trae las solicitudes "En proceso" del evaluador logueado
@@ -298,7 +482,11 @@ app.post('/api/evaluaciones', async (req, res) => {
   try {
     await client.query('BEGIN');
     const solicitud = await client.query(
-      `SELECT id, Candidato_id FROM Solicitud WHERE id = $1 AND estado = 'En proceso' FOR UPDATE`,
+      `SELECT s.id, s.Candidato_id, c.nombre_completo, c.correo
+       FROM Solicitud s
+       INNER JOIN Candidato c ON c.id = s.Candidato_id
+       WHERE s.id = $1 AND s.estado = 'En proceso'
+       FOR UPDATE OF s`,
       [solicitudId]
     );
 
@@ -327,7 +515,18 @@ app.post('/api/evaluaciones', async (req, res) => {
     );
 
     await client.query('COMMIT');
-    res.json({ mensaje: 'Evaluación registrada con éxito' });
+
+    const emailSent = resultado === 'Rechazado'
+      ? await resendService.sendNonSelectionEmail({
+        to: solicitud.rows[0].correo,
+        candidateName: solicitud.rows[0].nombre_completo
+      })
+      : undefined;
+
+    res.json({
+      mensaje: 'Evaluación registrada con éxito',
+      ...(resultado === 'Rechazado' ? { emailSent } : {})
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error(err.message);
@@ -340,7 +539,7 @@ app.post('/api/evaluaciones', async (req, res) => {
 // GET /api/sidebar-metrics - Métricas dinámicas para el Sidebar
 app.get('/api/sidebar-metrics', async (req, res) => {
   try {
-    const candidatos = await pool.query('SELECT COUNT(*) FROM Candidato');
+    const candidatos = await pool.query("SELECT COUNT(*) FROM Candidato WHERE estado = 'En consideración'");
     const solicitudesActivas = await pool.query("SELECT COUNT(*) FROM Solicitud WHERE estado = 'Pendiente'");
     const evaluacionesPendientes = await pool.query("SELECT COUNT(*) FROM Solicitud WHERE estado = 'En proceso'");
 

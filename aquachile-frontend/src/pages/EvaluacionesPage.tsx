@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import "../styles.css";
 
 export default function EvaluacionesPage() {
@@ -39,7 +40,11 @@ export default function EvaluacionesPage() {
         body: JSON.stringify({ solicitud_id: evaluacionActiva.id, resultado, observaciones })
       });
       if (res.ok) {
-        alert("Evaluación registrada exitosamente. La solicitud ha sido finalizada.");
+        const responseData = await res.json();
+        notifySidebarMetricsChanged();
+        alert(responseData.emailSent === false
+          ? "Evaluación registrada y solicitud finalizada, pero no se pudo enviar el correo al postulante."
+          : "Evaluación registrada exitosamente. La solicitud ha sido finalizada.");
         setEvaluaciones(evaluaciones.filter(e => e.id !== evaluacionActiva.id));
         setEvaluacionActiva(null);
       } else {

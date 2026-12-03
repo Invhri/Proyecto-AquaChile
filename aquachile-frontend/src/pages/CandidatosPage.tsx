@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import "../styles.css";
 
 export default function CandidatosPage() {
@@ -68,6 +69,7 @@ export default function CandidatosPage() {
         body: JSON.stringify({ candidato_id: idCandidato })
       });
       if (res.ok) {
+        notifySidebarMetricsChanged();
         alert("Solicitud generada exitosamente. El candidato pasará al área de asignación.");
         setCandidatos(candidatos.map(candidato =>
           candidato.id === idCandidato ? { ...candidato, tiene_solicitud: true } : candidato
@@ -87,7 +89,11 @@ export default function CandidatosPage() {
       try {
         const res = await fetch(`http://localhost:3001/api/candidatos/${idCandidato}/descartar`, { method: 'PATCH' });
         if (res.ok) {
+          notifySidebarMetricsChanged();
           const data = await res.json();
+          if (data.emailSent === false) {
+            alert("Candidato descartado, pero no se pudo enviar el correo de notificación.");
+          }
           const descartado = candidatos.find(candidato => candidato.id === idCandidato);
           setCandidatos(candidatos.filter(candidato => candidato.id !== idCandidato));
           if (descartado) {

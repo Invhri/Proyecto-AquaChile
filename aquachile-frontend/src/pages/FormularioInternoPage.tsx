@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import "../styles.css";
 
 const cargosPorFamilia: Record<string, string[]> = {
@@ -102,6 +103,7 @@ const SolicitudEvaluacionForm = () => {
 
       const responseData = await response.json();
       if (response.ok) {
+        notifySidebarMetricsChanged();
         setMessage(responseData.emailSent === false
           ? "Tu postulación fue enviada, pero no se pudo enviar el correo de confirmación."
           : "Postulación enviada con éxito. Recibirás un correo de confirmación.");
@@ -124,55 +126,57 @@ const SolicitudEvaluacionForm = () => {
   };
 
   return (
-    <div className="formulario-contenedor">
-      <h2>Formulario de Solicitud de Evaluación Psicolaboral (Interno)</h2>
-      <p>Ingrese los datos para iniciar el proceso de AquaChile</p>
+    <main className="formulario-pagina">
+      <div className="formulario-contenedor">
+        <h2>Formulario de Solicitud de Evaluación Psicolaboral (Interno)</h2>
+        <p>Ingrese los datos para iniciar el proceso de AquaChile</p>
 
-      {message && <div className={`mensaje-feedback ${isMessageError ? "mensaje-error-global" : ""}`}>{message}</div>}
+        {message && <div className={`mensaje-feedback ${isMessageError ? "mensaje-error-global" : ""}`}>{message}</div>}
 
-      <form onSubmit={handleSubmit} className="formulario-layout" noValidate>
-        <div>
-          <label className="formulario-label">Nombre del candidato:</label>
-          <input type="text" name="nombreCandidato" value={formData.nombreCandidato} onChange={handleInputChange} className={`formulario-input ${errors.nombreCandidato ? "input-error" : ""}`} />
-          {errors.nombreCandidato && <span className="texto-error">{errors.nombreCandidato}</span>}
-        </div>
-        <div>
-          <label className="formulario-label">Correo electrónico:</label>
-          <input type="email" name="correoCandidato" value={formData.correoCandidato} onChange={handleInputChange} className={`formulario-input ${errors.correoCandidato ? "input-error" : ""}`} />
-          {errors.correoCandidato && <span className="texto-error">{errors.correoCandidato}</span>}
-        </div>
-        <div>
-          <label className="formulario-label">Teléfono:</label>
-          <input type="tel" name="telefonoCandidato" value={formData.telefonoCandidato} onChange={handleInputChange} className={`formulario-input ${errors.telefonoCandidato ? "input-error" : ""}`} />
-          {errors.telefonoCandidato && <span className="texto-error">{errors.telefonoCandidato}</span>}
-        </div>
-        <div>
-          <label className="formulario-label">Familia de cargo:</label>
-          <select name="familiaCargo" value={formData.familiaCargo} onChange={handleInputChange} className={`formulario-input ${errors.familiaCargo ? "input-error" : ""}`}>
-            <option value="">Seleccione...</option>
-            {Object.keys(cargosPorFamilia).map((fam) => <option key={fam} value={fam}>{fam}</option>)}
-          </select>
-          {errors.familiaCargo && <span className="texto-error">{errors.familiaCargo}</span>}
-        </div>
-        <div>
-          <label className="formulario-label">Nombre del cargo:</label>
-          <select name="nombreCargo" value={formData.nombreCargo} onChange={handleInputChange} className={`formulario-input ${errors.nombreCargo ? "input-error" : ""}`} disabled={!formData.familiaCargo}>
-            <option value="">Seleccione...</option>
-            {formData.familiaCargo && cargosPorFamilia[formData.familiaCargo].map((cargo) => <option key={cargo} value={cargo}>{cargo}</option>)}
-          </select>
-          {errors.nombreCargo && <span className="texto-error">{errors.nombreCargo}</span>}
-        </div>
-        <div>
-          <label className="formulario-label">Curriculum Vitae (CV):</label>
-          <input type="file" name="cv" accept=".pdf,.doc,.docx" onChange={handleFileChange} className={`formulario-file ${errors.cv ? "input-error" : ""}`} />
-          <small>Formatos: PDF, DOC, DOCX (Máx 5MB)</small>
-          {errors.cv && <span className="texto-error">{errors.cv}</span>}
-        </div>
-        <button type="submit" disabled={isSubmitting} className={`boton-enviar ${isSubmitting ? "boton-deshabilitado" : ""}`}>
-          {isSubmitting ? "Enviando..." : "Enviar Postulación"}
-        </button>
-      </form>
-    </div>
+        <form onSubmit={handleSubmit} className="formulario-layout" noValidate>
+          <div>
+            <label className="formulario-label">Nombre del candidato:</label>
+            <input type="text" name="nombreCandidato" value={formData.nombreCandidato} onChange={handleInputChange} className={`formulario-input ${errors.nombreCandidato ? "input-error" : ""}`} />
+            {errors.nombreCandidato && <span className="texto-error">{errors.nombreCandidato}</span>}
+          </div>
+          <div>
+            <label className="formulario-label">Correo electrónico:</label>
+            <input type="email" name="correoCandidato" value={formData.correoCandidato} onChange={handleInputChange} className={`formulario-input ${errors.correoCandidato ? "input-error" : ""}`} />
+            {errors.correoCandidato && <span className="texto-error">{errors.correoCandidato}</span>}
+          </div>
+          <div>
+            <label className="formulario-label">Teléfono:</label>
+            <input type="tel" name="telefonoCandidato" value={formData.telefonoCandidato} onChange={handleInputChange} className={`formulario-input ${errors.telefonoCandidato ? "input-error" : ""}`} />
+            {errors.telefonoCandidato && <span className="texto-error">{errors.telefonoCandidato}</span>}
+          </div>
+          <div>
+            <label className="formulario-label">Familia de cargo:</label>
+            <select name="familiaCargo" value={formData.familiaCargo} onChange={handleInputChange} className={`formulario-input ${errors.familiaCargo ? "input-error" : ""}`}>
+              <option value="">Seleccione...</option>
+              {Object.keys(cargosPorFamilia).map((fam) => <option key={fam} value={fam}>{fam}</option>)}
+            </select>
+            {errors.familiaCargo && <span className="texto-error">{errors.familiaCargo}</span>}
+          </div>
+          <div>
+            <label className="formulario-label">Nombre del cargo:</label>
+            <select name="nombreCargo" value={formData.nombreCargo} onChange={handleInputChange} className={`formulario-input ${errors.nombreCargo ? "input-error" : ""}`} disabled={!formData.familiaCargo}>
+              <option value="">Seleccione...</option>
+              {formData.familiaCargo && cargosPorFamilia[formData.familiaCargo].map((cargo) => <option key={cargo} value={cargo}>{cargo}</option>)}
+            </select>
+            {errors.nombreCargo && <span className="texto-error">{errors.nombreCargo}</span>}
+          </div>
+          <div>
+            <label className="formulario-label">Curriculum Vitae (CV):</label>
+            <input type="file" name="cv" accept=".pdf,.doc,.docx" onChange={handleFileChange} className={`formulario-file ${errors.cv ? "input-error" : ""}`} />
+            <small>Formatos: PDF, DOC, DOCX (Máx 5MB)</small>
+            {errors.cv && <span className="texto-error">{errors.cv}</span>}
+          </div>
+          <button type="submit" disabled={isSubmitting} className={`boton-enviar ${isSubmitting ? "boton-deshabilitado" : ""}`}>
+            {isSubmitting ? "Enviando..." : "Enviar Postulación"}
+          </button>
+        </form>
+      </div>
+    </main>
   );
 };
 

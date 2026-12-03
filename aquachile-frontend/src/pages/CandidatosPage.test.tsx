@@ -62,12 +62,13 @@ describe("CandidatosPage", () => {
     expect(screen.getByText("Correo: ana@example.com | Teléfono: +56912345678")).not.toBeNull();
   });
 
-  it("mueve a la lista inferior un candidato descartado por el usuario", async () => {
+  it("mueve a la lista inferior un candidato descartado aunque falle el correo", async () => {
     const fetchMock = vi.fn((url: string, options?: RequestInit) => {
       if (options?.method === "PATCH") {
         return Promise.resolve({
           ok: true,
           json: async () => ({
+            emailSent: false,
             candidato: { id: 1, estado: "Descartado", fecha_cierre: "03-11-2026" }
           })
         });
@@ -81,6 +82,7 @@ describe("CandidatosPage", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(window, "confirm").mockReturnValue(true);
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
 
     render(
       <MemoryRouter>
@@ -95,5 +97,6 @@ describe("CandidatosPage", () => {
       "http://localhost:3001/api/candidatos/1/descartar",
       { method: "PATCH" }
     );
+    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining("Candidato descartado"));
   });
 });

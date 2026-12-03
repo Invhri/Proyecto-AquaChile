@@ -1,12 +1,19 @@
 import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import "../styles.css";
+
+type AssignmentSelection = {
+  evaluadorId: number | null;
+  fecha: string;
+  hora: string;
+};
 
 export default function SolicitudesEvaluacionPage() {
   const [solicitudes, setSolicitudes] = useState<any[]>([]);
   const [evaluadores, setEvaluadores] = useState<any[]>([]);
-  const [seleccionados, setSeleccionados] = useState<{ [key: number]: number }>({});
+  const [seleccionados, setSeleccionados] = useState<Record<number, AssignmentSelection>>({});
 
   useEffect(() => {
     const fetchSolicitudes = async () => {
@@ -26,23 +33,58 @@ export default function SolicitudesEvaluacionPage() {
   }, []);
 
   const handleSelectChange = (solicitudId: number, evaluadorId: string) => {
-    setSeleccionados({ ...seleccionados, [solicitudId]: parseInt(evaluadorId) });
+    setSeleccionados((current) => ({
+      ...current,
+      [solicitudId]: {
+        evaluadorId: evaluadorId ? Number(evaluadorId) : null,
+        fecha: current[solicitudId]?.fecha || "",
+        hora: current[solicitudId]?.hora || ""
+      }
+    }));
+  };
+
+  const handleScheduleChange = (
+    solicitudId: number,
+    field: "fecha" | "hora",
+    value: string
+  ) => {
+    setSeleccionados((current) => ({
+      ...current,
+      [solicitudId]: {
+        evaluadorId: current[solicitudId]?.evaluadorId || null,
+        fecha: field === "fecha" ? value : current[solicitudId]?.fecha || "",
+        hora: field === "hora" ? value : current[solicitudId]?.hora || ""
+      }
+    }));
   };
 
   const handleAsignar = async (solicitudId: number) => {
-    const evaluadorId = seleccionados[solicitudId];
-    if (!evaluadorId) return alert("Por favor, seleccione un evaluador antes de asignar.");
+    const seleccion = seleccionados[solicitudId];
+    if (!seleccion?.evaluadorId || !seleccion.fecha || !seleccion.hora) {
+      return alert("Seleccione un evaluador, una fecha y una hora antes de asignar.");
+    }
 
     try {
       const res = await fetch('http://localhost:3001/api/solicitudes/asignar', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ solicitud_id: solicitudId, evaluador_id: evaluadorId })
+        body: JSON.stringify({
+          solicitud_id: solicitudId,
+          evaluador_id: seleccion.evaluadorId,
+          fecha: seleccion.fecha,
+          hora: seleccion.hora
+        })
       });
+      const responseData = await res.json();
       if (res.ok) {
-        alert("Evaluador asignado correctamente.");
-        setSolicitudes(solicitudes.filter(s => s.id !== solicitudId));
-      } else alert("Error al asignar el evaluador.");
+        notifySidebarMetricsChanged();
+        alert(responseData.emailSent === false
+          ? "Evaluación asignada y evento creado; no se pudo enviar el correo al postulante."
+          : "Evaluación asignada, evento creado y detalles enviados al postulante.");
+        setSolicitudes((current) => current.filter((solicitud) => solicitud.id !== solicitudId));
+      } else {
+        alert(responseData.error || "Error al asignar el evaluador.");
+      }
     } catch (err) {
       console.error(err);
       alert("Error de conexión al asignar evaluador.");
@@ -62,24 +104,55 @@ export default function SolicitudesEvaluacionPage() {
             </div>
             <h1 className="dash-page-title">Solicitudes Pendientes de Asignación</h1>
             <p style={{ color: '#666', marginBottom: '20px' }}>
-              Seleccione un profesional evaluador para cada candidato aprobado.
+              Seleccione evaluador, fecha y hora para cada evaluación. La duración es de 60 minutos en horario de Chile.
             </p>
 
             <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #ddd' }}>
               {solicitudes.length > 0 ? (
                 solicitudes.map((sol) => (
-                  <div key={sol.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: '1px solid #eee' }}>
+                  <div key={sol.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', padding: '15px 0', borderBottom: '1px solid #eee' }}>
                     <div>
                       <strong style={{ display: 'block', color: '#445563', fontSize: '16px' }}>{sol.candidato_nombre}</strong>
                       <span style={{ fontSize: '14px', color: '#888' }}>Cargo: {sol.cargo} | Solicitado: {sol.fecha_creacion}</span>
                     </div>
-                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                      <select className="formulario-input" style={{ margin: 0, width: '250px' }} value={seleccionados[sol.id] || ""} onChange={(e) => handleSelectChange(sol.id, e.target.value)}>
-                        <option value="">-- Seleccionar Evaluador --</option>
-                        {evaluadores.map(ev => (
-                          <option key={ev.id} value={ev.id}>{ev.nombre_completo}</option>
-                        ))}
-                      </select>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'flex-end' }}>
+                      <label style={{ display: 'grid', gap: '4px', color: '#445563', fontSize: '13px' }}>
+                        Evaluador
+                        <select
+                          className="formulario-input"
+                          style={{ margin: 0, width: '220px' }}
+                          aria-label={`Evaluador para ${sol.candidato_nombre}`}
+                          value={seleccionados[sol.id]?.evaluadorId || ""}
+                          onChange={(e) => handleSelectChange(sol.id, e.target.value)}
+                        >
+                          <option value="">-- Seleccionar --</option>
+                          {evaluadores.map(ev => (
+                            <option key={ev.id} value={ev.id}>{ev.nombre_completo}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label style={{ display: 'grid', gap: '4px', color: '#445563', fontSize: '13px' }}>
+                        Fecha
+                        <input
+                          type="date"
+                          className="formulario-input"
+                          style={{ margin: 0, width: '160px' }}
+                          aria-label={`Fecha para ${sol.candidato_nombre}`}
+                          value={seleccionados[sol.id]?.fecha || ""}
+                          onChange={(e) => handleScheduleChange(sol.id, "fecha", e.target.value)}
+                        />
+                      </label>
+                      <label style={{ display: 'grid', gap: '4px', color: '#445563', fontSize: '13px' }}>
+                        Hora
+                        <input
+                          type="time"
+                          className="formulario-input"
+                          style={{ margin: 0, width: '130px' }}
+                          aria-label={`Hora para ${sol.candidato_nombre}`}
+                          value={seleccionados[sol.id]?.hora || ""}
+                          onChange={(e) => handleScheduleChange(sol.id, "hora", e.target.value)}
+                        />
+                      </label>
                       <button className="dash-btn-primary" onClick={() => handleAsignar(sol.id)}>Asignar</button>
                     </div>
                   </div>
