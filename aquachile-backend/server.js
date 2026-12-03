@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
 const resendService = require('./services/resendService');
+const aiService = require('./services/aiService');
 const driveService = require('./services/driveService');
 const calendarService = require('./services/calendarService');
 
@@ -35,7 +36,20 @@ const storage = multer.diskStorage({
     cb(null, Date.now() + '-' + file.originalname.replace(/\s+/g, '_'));
   }
 });
-const upload = multer({ storage: storage });
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 }
+});
+
+function handleCvUpload(req, res, next) {
+  upload.single('cv')(req, res, (error) => {
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'El CV no puede superar 5 MB.' });
+    }
+    if (error) return next(error);
+    next();
+  });
+}
 
 const evaluationDurationMinutes = 60;
 
@@ -116,7 +130,8 @@ app.get('/api/calendario/eventos', async (req, res) => {
 app.get('/api/candidatos', async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv, cg.nombre AS cargo_postulado,
+      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv,
+             c.etiquetas_ia, cg.nombre AS cargo_postulado,
              EXISTS(SELECT 1 FROM Solicitud s WHERE s.Candidato_id = c.id) as tiene_solicitud
       FROM Candidato c 
       INNER JOIN Cargo cg ON c.Cargo_id = cg.id 
@@ -134,7 +149,7 @@ app.get('/api/candidatos', async (req, res) => {
 app.get('/api/candidatos/aprobados', async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv,
+      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv, c.etiquetas_ia,
              cg.nombre AS cargo_postulado
       FROM Candidato c
       INNER JOIN Cargo cg ON c.Cargo_id = cg.id
@@ -149,7 +164,7 @@ app.get('/api/candidatos/aprobados', async (req, res) => {
 });
 
 // POST /api/solicitudes - Genera la solicitud de evaluación (y el candidato si viene desde el formulario)
-app.post('/api/solicitudes', upload.single('cv'), async (req, res) => {
+app.post('/api/solicitudes', handleCvUpload, async (req, res) => {
   try {
     // Caso 1: Si solo viene el candidato_id (Lógica para candidatos ya existentes desde CandidatosPage)
     if (req.body.candidato_id) {
@@ -191,11 +206,37 @@ app.post('/api/solicitudes', upload.single('cv'), async (req, res) => {
     await driveService.saveCvToDrive(req.file, nombreCandidato);
 
     // B. Insertar el Candidato
-    await pool.query(
+    const candidateInsert = await pool.query(
       `INSERT INTO Candidato (nombre_completo, correo, telefono, ruta_cv, origen, Cargo_id) 
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [nombreCandidato, correoCandidato, telefonoCandidato, cvFileName, origen || 'Externo', cargoId]
     );
+
+    let aiAnalysisComplete = false;
+    let aiAnalysisMessage = 'El análisis con IA está disponible para CV en PDF.';
+    try {
+      const insights = await aiService.analyzeCandidate({
+        file: req.file,
+        cargo: nombreCargo
+      });
+
+      if (insights) {
+        await pool.query(
+          `UPDATE Candidato
+           SET etiquetas_ia = $1::jsonb, preguntas_ia = $2::jsonb
+           WHERE id = $3`,
+          [
+            JSON.stringify(insights.etiquetas),
+            JSON.stringify(insights.preguntas),
+            candidateInsert.rows[0].id
+          ]
+        );
+        aiAnalysisComplete = true;
+      }
+    } catch (aiError) {
+      aiAnalysisMessage = 'No se pudo completar el análisis automático.';
+      console.error('La postulación se guardó, pero no se pudo completar el análisis de IA:', aiError.message);
+    }
 
     let emailSent = true;
     try {
@@ -212,7 +253,9 @@ app.post('/api/solicitudes', upload.single('cv'), async (req, res) => {
 
     res.status(201).json({
       message: 'Postulación y CV guardados con éxito en la base general',
-      emailSent
+      emailSent,
+      aiAnalysisComplete,
+      ...(!aiAnalysisComplete ? { aiAnalysisMessage } : {})
     });
   } catch (err) {
     console.error("Error al procesar la solicitud:", err.message);
@@ -224,7 +267,8 @@ app.post('/api/solicitudes', upload.single('cv'), async (req, res) => {
 app.get('/api/candidatos/archivados', async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv, c.estado,
+      SELECT c.id, c.nombre_completo, c.correo, c.telefono, c.origen, c.ruta_cv,
+             c.estado, c.etiquetas_ia,
              TO_CHAR(c.fecha_cierre, 'DD-MM-YYYY') AS fecha_cierre,
              cg.nombre AS cargo_postulado
       FROM Candidato c
@@ -287,7 +331,7 @@ app.patch('/api/candidatos/:id/descartar', async (req, res) => {
 app.get('/api/solicitudes/pendientes', async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT s.id, c.nombre_completo AS candidato_nombre, cg.nombre AS cargo, 
+      SELECT s.id, c.nombre_completo AS candidato_nombre, cg.nombre AS cargo,
              TO_CHAR(s.fecha_creacion, 'DD-MM-YYYY') as fecha_creacion
       FROM Solicitud s
       INNER JOIN Candidato c ON s.Candidato_id = c.id
@@ -442,18 +486,29 @@ app.put('/api/solicitudes/asignar', async (req, res) => {
   });
 });
 
-// GET /api/evaluaciones/asignadas - Trae las solicitudes "En proceso" del evaluador logueado
+// GET /api/evaluaciones/asignadas - Trae las solicitudes del evaluador o todas para el administrador
 app.get('/api/evaluaciones/asignadas', async (req, res) => {
   const { correo } = req.query;
   try {
     const result = await pool.query(`
-      SELECT s.id, c.nombre_completo AS candidato_nombre, cg.nombre AS cargo, 
+      SELECT s.id, c.nombre_completo AS candidato_nombre, cg.nombre AS cargo,
+             c.preguntas_ia, c.etiquetas_ia,
              TO_CHAR(s.fecha_creacion, 'DD-MM-YYYY') as fecha_asignacion
       FROM Solicitud s
       INNER JOIN Candidato c ON s.Candidato_id = c.id
       INNER JOIN Cargo cg ON c.Cargo_id = cg.id
       INNER JOIN Usuario u ON s.Usuario_Responsable_id = u.id
-      WHERE u.correo = $1 AND s.estado = 'En proceso'
+      WHERE s.estado = 'En proceso'
+        AND (
+          u.correo = $1
+          OR EXISTS (
+            SELECT 1
+            FROM Usuario viewer_user
+            INNER JOIN Rol viewer_role ON viewer_user.Rol_id = viewer_role.id
+            WHERE viewer_user.correo = $1
+              AND viewer_role.nombre = 'Administrador académico'
+          )
+        )
       ORDER BY s.id ASC
     `, [correo]);
     res.json(result.rows);
@@ -681,6 +736,10 @@ app.post('/api/usuarios', async (req, res) => {
   }
 });
 
-app.listen(3001, () => {
-  console.log('Servidor backend corriendo en puerto 3001');
-});
+if (require.main === module) {
+  app.listen(3001, () => {
+    console.log('Servidor backend corriendo en puerto 3001');
+  });
+}
+
+module.exports = app;

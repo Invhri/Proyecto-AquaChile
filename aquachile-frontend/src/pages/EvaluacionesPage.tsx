@@ -57,6 +57,10 @@ export default function EvaluacionesPage() {
     }
   };
 
+  const preguntasIa: string[] = Array.isArray(evaluacionActiva?.preguntas_ia)
+    ? evaluacionActiva.preguntas_ia.filter((question: unknown): question is string => typeof question === "string")
+    : [];
+
   return (
     <div className="dash-layout">
       <Sidebar />
@@ -110,6 +114,29 @@ export default function EvaluacionesPage() {
                 <h3 className="panel-candidato-nombre">{evaluacionActiva.candidato_nombre}</h3>
                 <p className="panel-candidato-cargo">{evaluacionActiva.cargo}</p>
               </div>
+
+              <section className="panel-seccion" aria-label="Preguntas sugeridas por IA">
+                <div className="panel-section-heading">
+                  <span className="panel-section-icon" aria-hidden="true">?</span>
+                  <div>
+                    <h3 className="panel-seccion-titulo">Preguntas sugeridas por IA</h3>
+                    <p className="panel-section-description">Úsalas como guía si son pertinentes; no sustituyen tu criterio profesional.</p>
+                  </div>
+                </div>
+                {preguntasIa.length > 0 ? (
+                  <div style={{ maxHeight: "180px", overflowY: "auto", padding: "12px 16px", border: "1px solid #d8cfc8", borderRadius: "6px" }}>
+                    <ol style={{ margin: 0, paddingLeft: "20px", color: "#445563" }}>
+                      {preguntasIa.map((question, index) => (
+                        <li key={`${index}-${question}`} style={{ marginBottom: "10px", lineHeight: 1.5 }}>
+                          {question}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ) : (
+                  <p className="panel-section-description">No hay preguntas sugeridas para este postulante.</p>
+                )}
+              </section>
 
               <section className="panel-seccion">
                 <div className="panel-section-heading">

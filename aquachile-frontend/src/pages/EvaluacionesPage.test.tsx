@@ -27,7 +27,13 @@ describe("EvaluacionesPage", () => {
           ok: true,
           json: async () =>
             url.includes("/api/evaluaciones/asignadas")
-              ? [{ id: 1, candidato_nombre: "Ana Pérez", cargo: "Analista", fecha_asignacion: "2026-11-03" }]
+              ? [{
+                id: 1,
+                candidato_nombre: "Ana Pérez",
+                cargo: "Analista",
+                fecha_asignacion: "2026-11-03",
+                preguntas_ia: ["¿Qué experiencia tienes relacionada con este cargo?"]
+              }]
               : {}
         })
       )
@@ -45,6 +51,42 @@ describe("EvaluacionesPage", () => {
     expect(ficha).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Ficha de evaluación" })).not.toBeNull();
     expect(within(ficha).getByText("Ana Pérez")).not.toBeNull();
+    const question = within(ficha).getByText("¿Qué experiencia tienes relacionada con este cargo?");
+    expect(question).not.toBeNull();
+    expect(question.parentElement?.parentElement?.style.overflowY).toBe("auto");
+  });
+
+  it("muestra las evaluaciones pendientes al administrador", async () => {
+    localStorage.setItem(
+      "usuario_autenticado",
+      JSON.stringify({ correo: "admin@aquachile.cl", rol: "Administrador académico" })
+    );
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: async () =>
+          url.includes("/api/evaluaciones/asignadas")
+            ? [{
+              id: 2,
+              candidato_nombre: "Luis Soto",
+              cargo: "Técnico",
+              fecha_asignacion: "03-12-2026"
+            }]
+            : {}
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter>
+        <EvaluacionesPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Luis Soto")).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:3001/api/evaluaciones/asignadas?correo=admin@aquachile.cl"
+    );
   });
 
   it("finaliza una evaluación rechazada aunque falle el correo de notificación", async () => {
