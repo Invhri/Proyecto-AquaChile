@@ -31,6 +31,8 @@ CREATE TABLE Candidato (
     Cargo_id INT NOT NULL,
     estado VARCHAR(20) NOT NULL DEFAULT 'En consideración',
     fecha_cierre DATE,
+    etiquetas_ia JSONB DEFAULT '[]'::jsonb,
+    preguntas_ia JSONB DEFAULT '[]'::jsonb,
     CONSTRAINT FK_Candidato_Cargo FOREIGN KEY (Cargo_id) REFERENCES Cargo(id)
 );
 

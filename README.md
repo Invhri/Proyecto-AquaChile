@@ -5,9 +5,12 @@ Aplicación web para gestionar postulaciones y el proceso de evaluación psicola
 ## Funcionalidades
 
 - Formularios de postulación interna y pública con carga de currículum.
+- Análisis asistido de CV PDF con Gemini para generar etiquetas y preguntas de entrevista.
 - Listado de candidatos en consideración con acceso a CV, correo y teléfono.
+- Filtros de candidatos por etiquetas generadas por IA y preguntas sugeridas en la ficha de evaluación.
 - Solicitud de evaluación psicolaboral para candidatos que aún no tienen una solicitud.
 - Asignación de solicitudes pendientes a profesionales evaluadores.
+- Eventos de Calendar para las entrevistas y una vista mensual de solo lectura.
 - Registro de resultados de evaluación: aprobado o rechazado, con observaciones.
 - Listas de candidatos aprobados y de descartados o reprobados.
 - Los candidatos descartados o reprobados se muestran en su lista durante un mes; sus registros no se eliminan de la base de datos.
@@ -17,6 +20,7 @@ Aplicación web para gestionar postulaciones y el proceso de evaluación psicola
 
 - **Frontend:** React 18, TypeScript y React Router.
 - **Backend:** Node.js y Express.
+- **IA:** Google Gemini API con `gemini-2.5-flash`.
 - **Base de datos:** PostgreSQL, accedida desde el backend con `pg`.
 - **Archivos:** Multer guarda los CV en `aquachile-backend/uploads/cvs`.
 - **Pruebas frontend:** Vitest y Testing Library.
@@ -30,9 +34,11 @@ Aplicación web para gestionar postulaciones y el proceso de evaluación psicola
 ## Estructura del proyecto
 
 ```text
-src/                              Aplicación React
-  components/                     Barra superior y navegación
-  pages/                          Formularios y pantallas del sistema
+aquachile-frontend/
+  src/                            Aplicación React
+    components/                   Barra superior y navegación
+    pages/                        Formularios y pantallas del sistema
+  package.json
 database/
   Base de datos Postgre.sql       Esquema inicial de PostgreSQL y datos demo
 aquachile-backend/
@@ -55,6 +61,7 @@ Para actualizar una base existente:
 2. Revisa las migraciones de `aquachile-backend/migrations` y aplica solamente las que aun no se hayan ejecutado, en orden por nombre:
    - `20261102_align_evaluacion_schema.sql`: agrega `observaciones` a `Evaluacion` si falta y, cuando existe la columna antigua `resultado`, copia sus datos a `resultado_general` donde corresponda.
    - `20261103_add_candidate_lifecycle.sql`: agrega `estado` y `fecha_cierre` a `Candidato` si faltan y clasifica candidatos con evaluaciones existentes.
+   - `20261203_add_candidate_ai_insights.sql`: agrega las columnas JSONB para etiquetas y preguntas de IA si faltan.
 3. No es necesario borrar ni recrear tablas.
 
 Las migraciones usan operaciones condicionales para poder ejecutarse en esquemas que ya tengan algunas de las columnas. De todos modos, respalda la base antes de cualquier cambio.
@@ -84,9 +91,12 @@ DB_HOST=localhost
 DB_NAME=nombre_de_tu_base
 DB_PASSWORD=tu_contrasena_local
 DB_PORT=5432
+GEMINI_API_KEY=tu_clave_de_Gemini
 ```
 
 El archivo `.env` contiene configuración local y está excluido de Git. No subas contraseñas ni credenciales al repositorio.
+
+Al recibir un CV PDF, el backend lo envía a Gemini como `inlineData` junto con el cargo y guarda hasta 8 etiquetas y 5 preguntas sugeridas. La clave se usa únicamente en el backend. Los archivos DOC/DOCX siguen aceptándose para postular, pero no se analizan con IA. Si Gemini no está disponible, la postulación se guarda igualmente.
 
 Instala dependencias e inicia el backend:
 
@@ -102,6 +112,7 @@ Ejecuta estos comandos desde `aquachile-backend`. El API queda disponible en `ht
 Abre otra terminal en la raiz del repositorio:
 
 ```powershell
+cd aquachile-frontend
 npm install
 npm start
 ```
@@ -116,6 +127,7 @@ El frontend se inicia normalmente en `http://localhost:3000`. Mantén el backend
 | `GET` | `/api/candidatos` | Lista candidatos en consideración. |
 | `GET` | `/api/candidatos/aprobados` | Lista candidatos aprobados. |
 | `GET` | `/api/candidatos/archivados` | Lista descartados o reprobados cerrados durante el último mes. |
+| `GET` | `/api/calendario/eventos?mes=YYYY-MM` | Lista los eventos del calendario para el mes indicado. |
 | `PATCH` | `/api/candidatos/:id/descartar` | Marca como descartado a un candidato sin solicitud. |
 | `POST` | `/api/solicitudes` | Recibe una postulación con CV o crea una solicitud para un candidato existente. |
 | `GET` | `/api/solicitudes/pendientes` | Lista solicitudes pendientes de asignación. |
@@ -134,9 +146,17 @@ Las solicitudes con archivos CV usan `multipart/form-data`. Los CV guardados loc
 
 ## Pruebas y compilación
 
-Desde la raiz del proyecto:
+Pruebas del backend, desde `aquachile-backend`:
 
 ```powershell
+cd aquachile-backend
+npm test
+```
+
+Pruebas y compilación del frontend, desde `aquachile-frontend`:
+
+```powershell
+cd aquachile-frontend
 npm test -- --run
 npm run build
 ```

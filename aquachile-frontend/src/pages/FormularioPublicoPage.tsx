@@ -104,10 +104,15 @@ const SolicitudEvaluacionForm = () => {
       const responseData = await response.json();
       if (response.ok) {
         notifySidebarMetricsChanged();
-        setMessage(responseData.emailSent === false
-          ? "Tu postulación fue enviada, pero no se pudo enviar el correo de confirmación."
-          : "Postulación enviada con éxito. Recibirás un correo de confirmación.");
-        setIsMessageError(responseData.emailSent === false);
+        const emailFailure = responseData.emailSent === false;
+        const aiFailure = responseData.aiAnalysisComplete === false;
+        const aiNotice = responseData.aiAnalysisMessage || "No se pudo completar el análisis automático.";
+        setMessage(emailFailure
+          ? `Tu postulación fue enviada, pero no se pudo enviar el correo de confirmación.${aiFailure ? ` ${aiNotice}` : ""}`
+          : aiFailure
+            ? `Postulación enviada. ${aiNotice}`
+            : "Postulación enviada con éxito. Recibirás un correo de confirmación.");
+        setIsMessageError(emailFailure);
         setFormData({ nombreCandidato: "", correoCandidato: "", telefonoCandidato: "", familiaCargo: "", nombreCargo: "" });
         setCvFile(null);
         setErrors({});
