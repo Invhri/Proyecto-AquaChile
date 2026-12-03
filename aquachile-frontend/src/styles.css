@@ -20,6 +20,13 @@
 }
 
 /* --- ESTILOS DEL FORMULARIO GENERAL --- */
+.formulario-pagina {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 40px 20px;
+  background-color: #e8ecee;
+}
+
 .formulario-contenedor {
   max-width: 500px;
   margin: 0 auto;

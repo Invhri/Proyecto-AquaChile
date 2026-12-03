@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background-color:#f3f6f7;font-family:Arial,sans-serif;color:#445563;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e1e7e9;border-radius:8px;overflow:hidden;">
+      <tr>
+        <td style="padding:24px 32px;background:#445563;color:#ffffff;">
+          <div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;">AquaChile</div>
+          <h1 style="margin:8px 0 0;font-size:22px;">Detalles de tu evaluación</h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:28px 32px;">
+          <p style="margin:0 0 16px;">Hola <strong>{{candidateName}}</strong>,</p>
+          <p style="margin:0 0 20px;line-height:1.6;">Tu evaluación psicolaboral ha sido programada. Estos son los detalles de la entrevista:</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f3f6f7;border-left:4px solid #00a6a6;">
+            <tr><td style="padding:16px 20px;line-height:1.8;">
+              <strong>Fecha:</strong> {{fecha}}<br/>
+              <strong>Hora:</strong> {{hora}} (hora de Chile)<br/>
+              <strong>Duración:</strong> 60 minutos<br/>
+              <strong>Cargo:</strong> {{cargo}}<br/>
+              <strong>Evaluador/a:</strong> {{evaluatorName}}
+            </td></tr>
+          </table>
+          <p style="margin:20px 0 0;line-height:1.6;">Por favor, reserva este horario. Si necesitas hacer algún cambio o tienes consultas, responde a este correo para que nuestro equipo pueda ayudarte.</p>
+          <p style="margin:24px 0 0;">Atentamente,<br/><strong>Equipo de Selección AquaChile</strong></p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:14px 32px;background:#f3f6f7;color:#78858d;font-size:12px;">Este mensaje contiene información sobre tu proceso de selección.</td>
+      </tr>
+    </table>
+  </body>
+</html>

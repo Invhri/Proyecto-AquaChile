@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
+import { SIDEBAR_METRICS_CHANGED_EVENT } from "../utils/sidebarMetricsEvents";
 
 export default function Sidebar() {
   const [metricas, setMetricas] = useState({
@@ -15,18 +16,26 @@ export default function Sidebar() {
   const rolUsuario = usuarioAuth.rol || "";
 
   useEffect(() => {
+    let isMounted = true;
     const fetchMetricas = async () => {
       try {
         const res = await fetch('http://localhost:3001/api/sidebar-metrics');
         if (res.ok) {
           const data = await res.json();
-          setMetricas(data);
+          if (isMounted) setMetricas(data);
         }
       } catch (err) {
         console.error("Error al cargar métricas del sidebar:", err);
       }
     };
+
+    window.addEventListener(SIDEBAR_METRICS_CHANGED_EVENT, fetchMetricas);
     fetchMetricas();
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener(SIDEBAR_METRICS_CHANGED_EVENT, fetchMetricas);
+    };
   }, []);
 
   // Todos los ítems posibles
@@ -54,6 +63,14 @@ export default function Sidebar() {
       badge: `${metricas.solicitudesActivas} activas`, 
       badgeClass: "dash-badge-naranjo",
       roles: ["Administrador académico", "Analista de Reclutamiento"]
+    },
+    {
+      to: "/calendario",
+      label: "Calendario",
+      icon: "📅",
+      badge: null,
+      badgeClass: null,
+      roles: ["Administrador académico", "Analista de Reclutamiento", "Profesional Evaluador", "Jefatura o contraparte simulada"]
     },
     { 
       to: "/evaluaciones", 

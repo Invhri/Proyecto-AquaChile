@@ -5,6 +5,7 @@ import Login from "./pages/LoginPage";
 import FormularioInternoPage from "./pages/FormularioInternoPage";
 import CandidatosPage from "./pages/CandidatosPage";
 import SolicitudesEvaluacionPage from "./pages/SolicitudesEvaluacionPage";
+import CalendarioPage from "./pages/CalendarioPage";
 import EvaluacionesPage from "./pages/EvaluacionesPage";
 import AdminUsuariosPage from "./pages/AdminUsuariosPage"; // <-- Importamos la nueva página
 
@@ -62,6 +63,14 @@ function App() {
               <SolicitudesEvaluacionPage />
             </ProtectedRoute>
           } 
+        />
+        <Route
+          path="/calendario"
+          element={
+            <ProtectedRoute>
+              <CalendarioPage />
+            </ProtectedRoute>
+          }
         />
         <Route 
           path="/evaluaciones" 
