@@ -78,7 +78,7 @@ export default function AdminUsuariosPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '20px', marginTop: '20px' }}>
               <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #ddd', height: 'fit-content' }}>
-                <h3 style={{ marginTop: 0, color: '#445563', borderBottom: '1px solid #eee', paddingBottom: '10px' }}>Nuevo Usuario</h3>
+                <h3 className="admin-card-title">Nuevo Usuario</h3>
                 {mensaje && (
                   <div style={{ padding: '10px', marginBottom: '15px', borderRadius: '4px', backgroundColor: mensaje.includes('✅') ? '#d4edda' : '#f8d7da', color: mensaje.includes('✅') ? '#155724' : '#721c24', fontSize: '14px' }}>
                     {mensaje}
@@ -113,7 +113,7 @@ export default function AdminUsuariosPage() {
               </div>
 
               <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #ddd' }}>
-                <h3 style={{ marginTop: 0, color: '#445563', borderBottom: '1px solid #eee', paddingBottom: '10px' }}>Usuarios Registrados</h3>
+                <h3 className="admin-card-title admin-card-title-dark">Usuarios Registrados</h3>
                 {usuarios.length > 0 ? (
                   <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '10px' }}>
                     <thead>

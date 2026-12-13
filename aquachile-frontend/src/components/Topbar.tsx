@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { SIDEBAR_COLLAPSE_TOGGLED_EVENT } from "../utils/sidebarMetricsEvents";
 import "../styles.css";
 
 export default function Topbar() {
   const [usuario, setUsuario] = useState({ nombre: "Usuario", rol: "Rol" });
   const [busqueda, setBusqueda] = useState("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem("sidebar_collapsed") === "true"
+  );
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -33,12 +37,31 @@ export default function Topbar() {
     }
   };
 
+  const toggleSidebar = () => {
+    const nextCollapsed = !sidebarCollapsed;
+    localStorage.setItem("sidebar_collapsed", String(nextCollapsed));
+    setSidebarCollapsed(nextCollapsed);
+    window.dispatchEvent(new Event(SIDEBAR_COLLAPSE_TOGGLED_EVENT));
+  };
+
   return (
     <header className="dash-topbar">
       <div className="dash-topbar-left">
-        <select className="dash-select-faena">
-          <option>Faena Activa: Todas</option>
-        </select>
+        <button
+          type="button"
+          className="dash-topbar-menu"
+          onClick={toggleSidebar}
+          aria-label={sidebarCollapsed ? "Expandir menú" : "Contraer menú"}
+          aria-expanded={!sidebarCollapsed}
+          aria-controls="dash-navigation"
+          title={sidebarCollapsed ? "Expandir menú" : "Contraer menú"}
+        >
+          ☰
+        </button>
+        <img className="dash-topbar-logo" src="/images/aquachile.png" alt="AquaChile" />
+        <span className="dash-topbar-brand-tagline">
+          TALENTOS · RECLUTAMIENTO &amp; SELECCIÓN
+        </span>
       </div>
       <div className="dash-topbar-search">
         <input 
@@ -50,6 +73,9 @@ export default function Topbar() {
         />
       </div>
       <div className="dash-topbar-user">
+        <select className="dash-select-faena" aria-label="Faena activa">
+          <option>Faena Activa: Todas</option>
+        </select>
         <span className="dash-bell">🔔</span>
         <div className="dash-user-info">
           <strong>{usuario.nombre}</strong>

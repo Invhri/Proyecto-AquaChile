@@ -11,7 +11,16 @@
   --teal: #2cafa4; /* Complementario: turquesa */
   --surface: #fff;
   --line: #d8cfc8;
+  --blue-divider: #a4b3bd;
   --muted: #5d6a74;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
 }
 
 :focus-visible {
@@ -141,8 +150,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 15px 40px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #ddd;
+  background-color: var(--slate);
 }
 
 .topbar-left {
@@ -151,12 +159,37 @@
   gap: 15px;
 }
 
+.topbar-divider {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.login-brand-logo {
+  display: block;
+  height: auto;
+  object-fit: contain;
+}
+
+.login-brand-logo-small {
+  width: 150px;
+}
+
+.login-brand-logo-large {
+  width: 190px;
+  max-width: 70%;
+  margin: 0 auto 18px;
+}
+
 .topbar-title {
   font-family: "Montserrat", sans-serif;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 1px;
-  color: #777;
+  color: #ffffff;
+}
+
+.link-ayuda {
+  color: #ffffff;
+  font-size: 12px;
 }
 
 .topbar-right {
@@ -191,9 +224,12 @@
   align-items: center;
   justify-content: center;
   padding: 40px 20px;
+  background-position: center;
+  background-size: cover;
 }
 
 .tarjeta-login-avanzada {
+  box-sizing: border-box;
   background-color: #ffffff;
   width: 100%;
   max-width: 500px;
@@ -257,6 +293,7 @@
 }
 
 .input-con-icono input {
+  box-sizing: border-box;
   width: 100%;
   padding: 12px 40px 12px 15px;
   border: 1px solid #ccc;
@@ -399,8 +436,9 @@
   text-align: center;
   margin-top: 25px;
   font-size: 12px;
-  color: #888;
+  color: #ffffff;
   line-height: 1.6;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
 .textos-bajo-tarjeta p {
@@ -413,24 +451,18 @@
   justify-content: space-between;
   align-items: center;
   padding: 20px 40px;
-  background-color: #f4f4f4;
+  background-color: var(--slate);
   font-size: 12px;
-  color: #888;
-  border-top: 1px solid #ddd;
+  color: #ffffff;
 }
 
 /* --- SECCIÓN MODIFICADA AQUÍ --- */
 .footer-right {
-  display: flex;
-  gap: 20px;
-  /* He ocultado el contenido de esta sección en el DOM, 
-     pero mantenemos la estructura por si se necesita agregar algo después. */
-  /* Originalmente contenía: Términos, Política y Soporte */
-  visibility: hidden; 
+  display: none;
 }
 
 .footer-right a {
-  color: #888;
+  color: #ffffff;
   text-decoration: none;
   transition: color 0.3s;
 }
@@ -443,6 +475,7 @@
     DISEÑO DEL DASHBOARD (AQUACHILE)
     ========================================== */
 .dash-layout {
+  position: relative;
   display: flex;
   height: 100vh;
   background-color: var(--bg);
@@ -453,59 +486,28 @@
 
 /* --- BARRA LATERAL (DASHBOARD) --- */
 .dash-sidebar {
+  box-sizing: border-box;
   width: 260px;
+  flex: 0 0 260px;
   background-color: #ffffff;
   border-right: 1px solid #ddd;
   display: flex;
   flex-direction: column;
-  padding: 20px 0;
+  height: calc(100vh - 60px);
+  margin-top: 60px;
+  padding: 12px 0 20px;
+  transition: width 0.2s ease, flex-basis 0.2s ease;
 }
 
-.dash-logo-area {
-  display: flex;
-  align-items: center;
-  padding: 0 20px 20px;
-  gap: 10px;
+.dash-sidebar.is-collapsed {
+  width: 76px;
+  flex-basis: 76px;
 }
 
-.dash-logo-icon {
-  font-size: 24px;
-}
-
-.dash-logo-text strong {
-  font-family: "Montserrat", sans-serif;
-  font-size: 18px;
-  color: var(--slate);
-}
-
-.dash-logo-text span {
-  color: var(--teal);
-  font-weight: bold;
-  font-size: 14px;
-}
-
-.dash-logo-sub {
-  font-size: 10px;
-  font-weight: bold;
-  color: var(--orange);
-  letter-spacing: 1px;
-}
-
-.dash-sidebar-actions {
-  padding: 0 20px 20px;
-}
-
-.dash-sidebar-title {
-  font-size: 12px;
-  font-weight: bold;
-  color: #888;
-  margin-bottom: 10px;
-  display: flex;
-  justify-content: space-between;
-}
-
-.dash-sidebar-title span {
-  color: var(--orange);
+.dash-sidebar.is-collapsed .dash-nav-label,
+.dash-sidebar.is-collapsed .dash-nav-badge,
+.dash-sidebar.is-collapsed .dash-sidebar-footer {
+  display: none;
 }
 
 .dash-nav {
@@ -518,6 +520,7 @@
 .dash-nav-item {
   display: flex;
   align-items: center;
+  gap: 10px;
   padding: 12px 10px;
   text-decoration: none;
   color: #666;
@@ -535,8 +538,14 @@
 }
 
 .dash-icon {
-  margin-right: 10px;
+  flex: 0 0 20px;
+  margin-right: 0;
   font-size: 16px;
+  text-align: center;
+}
+
+.dash-nav-label {
+  min-width: 0;
 }
 
 .dash-badge,
@@ -547,6 +556,21 @@
   padding: 2px 8px;
   border-radius: 12px;
   font-weight: bold;
+}
+
+.dash-sidebar.is-collapsed .dash-nav {
+  padding: 0 8px;
+}
+
+.dash-sidebar.is-collapsed .dash-nav-item {
+  justify-content: center;
+  gap: 0;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.dash-sidebar.is-collapsed .dash-icon {
+  flex-basis: auto;
 }
 
 .dash-badge {
@@ -565,9 +589,33 @@
 }
 
 .dash-sidebar-footer {
+  position: relative;
   padding: 20px;
-  border-top: 1px solid #eee;
   font-size: 12px;
+}
+
+.dash-sidebar-footer::before {
+  position: absolute;
+  top: 0;
+  right: 20px;
+  left: 20px;
+  border-top: 1px solid var(--blue-divider);
+  content: "";
+}
+
+.blue-divider-row {
+  border-bottom: 1px solid var(--blue-divider);
+}
+
+.admin-card-title {
+  margin-top: 0;
+  padding-bottom: 10px;
+  color: var(--slate);
+  border-bottom: 1px solid var(--blue-divider);
+}
+
+.admin-card-title-dark {
+  border-bottom-color: var(--slate);
 }
 
 .dash-metric-header {
@@ -603,6 +651,9 @@
 /* --- ENVOLTORIO PRINCIPAL (DASHBOARD) --- */
 .dash-main-wrapper {
   flex: 1;
+  min-width: 0;
+  height: calc(100vh - 60px);
+  margin-top: 60px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -610,35 +661,112 @@
 
 /* --- TOPBAR (DASHBOARD) --- */
 .dash-topbar {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  left: 0;
   height: 60px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #ddd;
+  flex: 0 0 60px;
+  background-color: var(--slate);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 30px;
+  color: #ffffff;
+}
+
+.dash-topbar-left {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+.dash-topbar-menu {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dash-topbar-menu:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.dash-topbar-logo {
+  display: block;
+  width: 125px;
+  height: auto;
+  object-fit: contain;
+}
+
+.dash-topbar-brand-tagline {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.dash-topbar-search {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 24px;
 }
 
 .dash-select-faena {
   padding: 8px;
   border-radius: 4px;
-  border: 1px solid #ccc;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background-color: transparent;
+  color: #ffffff;
+  color-scheme: dark;
   font-family: "Open Sans";
-  color: var(--slate);
   font-weight: 600;
+}
+
+.dash-select-faena option {
+  background-color: var(--slate);
+  color: #ffffff;
 }
 
 .dash-topbar-search input {
   width: 350px;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 8px 15px;
   border-radius: 20px;
-  border: 1px solid #ccc;
-  background-color: #f9f9f9;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  caret-color: #ffffff;
   font-family: "Open Sans";
+}
+
+.dash-topbar-search input::placeholder {
+  color: rgba(255, 255, 255, 0.82);
+  opacity: 1;
+}
+
+.dash-topbar-search input:focus {
+  border-color: #ffffff;
 }
 
 .dash-topbar-user {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 20px;
 }
@@ -656,8 +784,12 @@
 }
 
 .dash-user-info strong {
-  color: var(--slate);
+  color: #ffffff;
   font-size: 14px;
+}
+
+.dash-user-info span {
+  color: rgba(255, 255, 255, 0.82);
 }
 
 /* --- ÁREA DE TRABAJO (DASHBOARD) --- */
@@ -1026,6 +1158,114 @@
 
   .panel-footer-actions button {
     width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .login-topbar {
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .topbar-left,
+  .topbar-right {
+    gap: 0;
+  }
+
+  .topbar-divider,
+  .topbar-title,
+  .status-pill {
+    display: none;
+  }
+
+  .login-brand-logo-small {
+    width: 125px;
+  }
+
+  .login-main-area {
+    padding: 24px 12px;
+  }
+
+  .tarjeta-login-avanzada {
+    padding: 24px 20px;
+  }
+
+  .opciones-extra {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .caja-candidato-externo {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .boton-postular-outline {
+    justify-content: center;
+  }
+
+  .login-footer-bar {
+    padding: 14px 16px;
+  }
+
+  .dash-topbar {
+    gap: 12px;
+    padding: 0 12px;
+  }
+
+  .dash-topbar-left {
+    gap: 8px;
+  }
+
+  .dash-topbar-logo {
+    width: 90px;
+  }
+
+  .dash-topbar-brand-tagline {
+    display: none;
+  }
+
+  .dash-select-faena {
+    display: none;
+  }
+
+  .dash-topbar-search {
+    padding: 0;
+  }
+
+  .dash-topbar-search input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 10px;
+  }
+
+  .dash-topbar-user {
+    gap: 8px;
+  }
+
+  .dash-user-info {
+    max-width: 90px;
+    overflow: hidden;
+  }
+
+  .dash-user-info strong,
+  .dash-user-info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .dash-topbar-logo {
+    width: 72px;
+  }
+
+  .dash-user-info span {
+    display: none;
   }
 }
 

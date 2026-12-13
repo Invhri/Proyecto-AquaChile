@@ -77,7 +77,7 @@ export default function EvaluacionesPage() {
             <div style={{ marginTop: '20px', background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #ddd' }}>
               {evaluaciones.length > 0 ? (
                 evaluaciones.map((ev, index) => (
-                  <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: '1px solid #eee' }}>
+                  <div key={index} className="blue-divider-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0' }}>
                     <div>
                       <strong style={{ display: 'block', color: '#445563' }}>{ev.candidato_nombre}</strong>
                       <span style={{ fontSize: '13px', color: '#888' }}>Cargo: {ev.cargo} | Asignado el: {ev.fecha_asignacion}</span>
