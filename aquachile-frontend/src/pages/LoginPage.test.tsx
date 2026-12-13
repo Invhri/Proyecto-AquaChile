@@ -11,6 +11,7 @@ describe("LoginPage", () => {
       </MemoryRouter>
     );
 
+    expect(screen.getAllByRole("img", { name: "AquaChile" })).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Ingresar al Sistema/ }));
 
     expect(screen.getByText("Por favor, ingresa tu correo y contraseña.")).not.toBeNull();

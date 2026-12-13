@@ -221,7 +221,7 @@ export default function CandidatosPage() {
     const yaSolicitado = candidato.tiene_solicitud;
 
     return (
-      <div key={candidato.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: '1px solid #eee' }}>
+      <div key={candidato.id} className="blue-divider-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0' }}>
         <div>
           <strong style={{ display: 'block', color: '#445563', fontSize: '16px' }}>{candidato.nombre_completo}</strong>
           <span style={{ fontSize: '13px', color: '#888', display: 'block', marginBottom: '8px' }}>
@@ -368,7 +368,7 @@ export default function CandidatosPage() {
             <div style={{ marginTop: '20px', background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #ddd' }}>
               {candidatosAprobadosFiltrados.length > 0 ? (
                 candidatosAprobadosFiltrados.map(candidato => (
-                  <div key={candidato.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: '1px solid #eee' }}>
+                  <div key={candidato.id} className="blue-divider-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0' }}>
                     <div>
                       <strong style={{ display: 'block', color: '#445563', fontSize: '16px' }}>{candidato.nombre_completo}</strong>
                       <span style={{ fontSize: '13px', color: '#888', display: 'block' }}>
@@ -396,7 +396,7 @@ export default function CandidatosPage() {
             <div style={{ marginTop: '20px', background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #ddd' }}>
               {candidatosArchivadosFiltrados.length > 0 ? (
                 candidatosArchivadosFiltrados.map(candidato => (
-                  <div key={candidato.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: '1px solid #eee' }}>
+                  <div key={candidato.id} className="blue-divider-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0' }}>
                     <div>
                       <strong style={{ display: 'block', color: '#445563', fontSize: '16px' }}>{candidato.nombre_completo}</strong>
                       <span style={{ fontSize: '13px', color: '#888', display: 'block' }}>

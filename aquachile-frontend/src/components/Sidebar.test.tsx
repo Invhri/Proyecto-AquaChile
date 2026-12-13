@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Sidebar from "./Sidebar";
-import { SIDEBAR_METRICS_CHANGED_EVENT } from "../utils/sidebarMetricsEvents";
+import Topbar from "./Topbar";
+import {
+  SIDEBAR_METRICS_CHANGED_EVENT
+} from "../utils/sidebarMetricsEvents";
 
 const metricas = {
   candidatos: 8,
@@ -27,6 +30,7 @@ function renderSidebar(rol: string) {
 
 describe("Sidebar", () => {
   beforeEach(() => {
+    localStorage.removeItem("sidebar_collapsed");
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -45,6 +49,29 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: /Gestión de Usuarios/ })).not.toBeNull();
     expect(await screen.findByText("75%")).not.toBeNull();
     expect(screen.getByText("4 ingresos cerrados este mes")).not.toBeNull();
+  });
+
+  it("permite contraer y expandir la navegación", () => {
+    localStorage.setItem("usuario_autenticado", JSON.stringify({ rol: "Administrador académico" }));
+    render(
+      <MemoryRouter>
+        <Sidebar />
+        <Topbar />
+      </MemoryRouter>
+    );
+
+    const toggleButton = screen.getByRole("button", { name: "Contraer menú" });
+    const sidebar = screen.getByRole("complementary");
+    fireEvent.click(toggleButton);
+
+    expect(screen.getByRole("button", { name: "Expandir menú" })).not.toBeNull();
+    expect(localStorage.getItem("sidebar_collapsed")).toBe("true");
+    expect(sidebar.classList.contains("is-collapsed")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Expandir menú" }));
+
+    expect(screen.getByRole("button", { name: "Contraer menú" })).not.toBeNull();
+    expect(sidebar.classList.contains("is-collapsed")).toBe(false);
   });
 
   it("oculta las opciones que no corresponden al rol de evaluador", () => {

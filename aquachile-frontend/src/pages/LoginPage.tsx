@@ -62,7 +62,11 @@ export default function LoginPage() {
       {/* BARRA SUPERIOR */}
       <header className="login-topbar">
         <div className="topbar-left">
-          <div className="logo-placeholder-small">AquaChile</div>
+          <img
+            className="login-brand-logo login-brand-logo-small"
+            src="/images/aquachile.png"
+            alt="AquaChile"
+          />
           <span className="topbar-divider">|</span>
           <span className="topbar-title">
             GESTIÓN DE RECLUTAMIENTO & SELECCIÓN
@@ -79,11 +83,21 @@ export default function LoginPage() {
       </header>
 
       {/* CONTENIDO PRINCIPAL */}
-      <main className="login-main-area">
+      <main
+        className="login-main-area"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(35, 48, 58, 0.38), rgba(35, 48, 58, 0.38)), url("/images/Foto-Quienes-somos-scaled-1-1.jpg")'
+        }}
+      >
         <div className="tarjeta-login-avanzada">
           {/* Logo y Encabezado de Tarjeta */}
           <div className="tarjeta-header">
-            <div className="logo-placeholder-large">AquaChile</div>
+            <img
+              className="login-brand-logo login-brand-logo-large"
+              src="/images/aquachile2.png"
+              alt="AquaChile"
+            />
             <h1 className="tarjeta-titulo">
               Plataforma de Evaluación
               <br />

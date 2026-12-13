@@ -1,9 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
-import { SIDEBAR_METRICS_CHANGED_EVENT } from "../utils/sidebarMetricsEvents";
+import {
+  SIDEBAR_COLLAPSE_TOGGLED_EVENT,
+  SIDEBAR_METRICS_CHANGED_EVENT
+} from "../utils/sidebarMetricsEvents";
 import { apiFetch } from "../utils/api";
 
 export default function Sidebar() {
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem("sidebar_collapsed") === "true"
+  );
   const [metricas, setMetricas] = useState({
     candidatos: 0,
     solicitudesActivas: 0,
@@ -17,6 +23,9 @@ export default function Sidebar() {
   const rolUsuario = usuarioAuth.rol || "";
 
   useEffect(() => {
+    const syncCollapsedState = () => {
+      setCollapsed(localStorage.getItem("sidebar_collapsed") === "true");
+    };
     let isMounted = true;
     const fetchMetricas = async () => {
       try {
@@ -31,11 +40,13 @@ export default function Sidebar() {
     };
 
     window.addEventListener(SIDEBAR_METRICS_CHANGED_EVENT, fetchMetricas);
+    window.addEventListener(SIDEBAR_COLLAPSE_TOGGLED_EVENT, syncCollapsedState);
     fetchMetricas();
 
     return () => {
       isMounted = false;
       window.removeEventListener(SIDEBAR_METRICS_CHANGED_EVENT, fetchMetricas);
+      window.removeEventListener(SIDEBAR_COLLAPSE_TOGGLED_EVENT, syncCollapsedState);
     };
   }, []);
 
@@ -103,33 +114,22 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="dash-sidebar">
-      <div className="dash-logo-area">
-        <div className="dash-logo-icon">⛵</div>
-        <div className="dash-logo-text">
-          <strong>AquaChile</strong> <span>Talentos</span>
-          <div className="dash-logo-sub">RECLUTAMIENTO & SELECCIÓN</div>
-        </div>
-      </div>
-
-      <div className="dash-sidebar-actions">
-        <div className="dash-sidebar-title">
-          PORTAL R&S <span>2026</span>
-        </div>
-      </div>
-
-      <nav className="dash-nav">
+    <aside className={`dash-sidebar${collapsed ? " is-collapsed" : ""}`}>
+      <nav className="dash-nav" id="dash-navigation">
         {itemsVisibles.map((i) => (
           <NavLink
             key={i.to}
+            title={collapsed ? i.label : undefined}
+            aria-label={i.label}
             to={i.to}
             className={({ isActive }) =>
               "dash-nav-item" + (isActive ? " activo" : "")
             }
           >
-            <span className="dash-icon">{i.icon}</span> {i.label}{" "}
+            <span className="dash-icon">{i.icon}</span>
+            <span className="dash-nav-label">{i.label}</span>
             {i.badge !== null && (
-              <span className={i.badgeClass || ""}>{i.badge}</span>
+              <span className={`dash-nav-badge ${i.badgeClass || ""}`}>{i.badge}</span>
             )}
           </NavLink>
         ))}
@@ -138,9 +138,12 @@ export default function Sidebar() {
         <button 
           onClick={handleLogout} 
           className="dash-nav-item" 
+          aria-label="Cerrar Sesión"
+          title={collapsed ? "Cerrar Sesión" : undefined}
           style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', color: '#d9534f', marginTop: 'auto' }}
         >
-          <span className="dash-icon">🚪</span> Cerrar Sesión
+          <span className="dash-icon">🚪</span>
+          <span className="dash-nav-label">Cerrar Sesión</span>
         </button>
       </nav>
 
