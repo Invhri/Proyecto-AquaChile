@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { Menu, Search } from "lucide-react";
 import { SIDEBAR_COLLAPSE_TOGGLED_EVENT } from "../utils/sidebarMetricsEvents";
 import "../styles.css";
 
@@ -56,7 +57,7 @@ export default function Topbar() {
           aria-controls="dash-navigation"
           title={sidebarCollapsed ? "Expandir menú" : "Contraer menú"}
         >
-          ☰
+          <Menu size={20} aria-hidden="true" />
         </button>
         <img className="dash-topbar-logo" src="/images/aquachile.png" alt="AquaChile" />
         <span className="dash-topbar-brand-tagline">
@@ -64,19 +65,21 @@ export default function Topbar() {
         </span>
       </div>
       <div className="dash-topbar-search">
-        <input 
-          type="text" 
-          placeholder="🔍 Buscar por candidato o cargo... (Presiona Enter)" 
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
+        <div className="dash-topbar-search-control">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="text"
+            placeholder="Buscar por candidato o cargo... (Presiona Enter)"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
       </div>
       <div className="dash-topbar-user">
         <select className="dash-select-faena" aria-label="Faena activa">
           <option>Faena Activa: Todas</option>
         </select>
-        <span className="dash-bell">🔔</span>
         <div className="dash-user-info">
           <strong>{usuario.nombre}</strong>
           <span>{usuario.rol}</span>

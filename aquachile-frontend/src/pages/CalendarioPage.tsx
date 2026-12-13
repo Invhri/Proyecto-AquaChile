@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { apiFetch } from "../utils/api";
+import { showAlert } from "../utils/alerts";
 import "../styles.css";
 
 type CalendarEvent = {
@@ -75,6 +76,7 @@ export default function CalendarioPage() {
         if (active) {
           setEvents([]);
           setError("No se pudo cargar el calendario. Revisa la configuración y los permisos de Google Calendar.");
+          void showAlert("error", "No se pudo cargar el calendario. Revisa la configuración y los permisos de Google Calendar.");
         }
       } finally {
         if (active) setLoading(false);
@@ -154,7 +156,6 @@ export default function CalendarioPage() {
                 </button>
               </header>
 
-              {error && <p role="alert" style={{ color: "#b42318" }}>{error}</p>}
 
               <div style={{ overflowX: "auto" }}>
                 <div

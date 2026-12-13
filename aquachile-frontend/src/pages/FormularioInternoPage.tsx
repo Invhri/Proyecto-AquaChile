@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import { apiFetch } from "../utils/api";
+import { showAlert } from "../utils/alerts";
 import "../styles.css";
 
 const cargosPorFamilia: Record<string, string[]> = {
@@ -25,8 +26,6 @@ const SolicitudEvaluacionForm = () => {
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState("");
-  const [isMessageError, setIsMessageError] = useState(false);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -77,12 +76,8 @@ const SolicitudEvaluacionForm = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setMessage("");
-    setIsMessageError(false);
-
     if (!validarFormulario()) {
-      setMessage("Por favor, corrige los errores.");
-      setIsMessageError(true);
+      await showAlert("warning", "Por favor, corrige los errores.");
       return;
     }
 
@@ -108,24 +103,24 @@ const SolicitudEvaluacionForm = () => {
         const emailFailure = responseData.emailSent === false;
         const aiFailure = responseData.aiAnalysisComplete === false;
         const aiNotice = responseData.aiAnalysisMessage || "No se pudo completar el análisis automático.";
-        setMessage(emailFailure
-          ? `Tu postulación fue enviada, pero no se pudo enviar el correo de confirmación.${aiFailure ? ` ${aiNotice}` : ""}`
-          : aiFailure
-            ? `Postulación enviada. ${aiNotice}`
-            : "Postulación enviada con éxito. Recibirás un correo de confirmación.");
-        setIsMessageError(emailFailure);
+        await showAlert(
+          emailFailure || aiFailure ? "warning" : "success",
+          emailFailure
+            ? `Tu postulación fue enviada, pero no se pudo enviar el correo de confirmación.${aiFailure ? ` ${aiNotice}` : ""}`
+            : aiFailure
+              ? `Postulación enviada. ${aiNotice}`
+              : "Postulación enviada con éxito. Recibirás un correo de confirmación."
+        );
         setFormData({ nombreCandidato: "", correoCandidato: "", telefonoCandidato: "", familiaCargo: "", nombreCargo: "" });
         setCvFile(null);
         setErrors({});
         (e.target as HTMLFormElement).reset();
       } else {
-        setMessage(`Error: ${responseData.error}`);
-        setIsMessageError(true);
+        await showAlert("error", responseData.error || "No se pudo enviar la postulación.");
       }
     } catch (error) {
       console.error("Error:", error);
-      setMessage("Error de conexión con el servidor.");
-      setIsMessageError(true);
+      await showAlert("error", "Error de conexión con el servidor.");
     } finally {
       setIsSubmitting(false);
     }
@@ -136,8 +131,6 @@ const SolicitudEvaluacionForm = () => {
       <div className="formulario-contenedor">
         <h2>Formulario de Solicitud de Evaluación Psicolaboral (Interno)</h2>
         <p>Ingrese los datos para iniciar el proceso de AquaChile</p>
-
-        {message && <div className={`mensaje-feedback ${isMessageError ? "mensaje-error-global" : ""}`}>{message}</div>}
 
         <form onSubmit={handleSubmit} className="formulario-layout" noValidate>
           <div>

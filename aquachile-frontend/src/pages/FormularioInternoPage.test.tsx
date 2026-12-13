@@ -3,12 +3,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import FormularioInternoPage from "./FormularioInternoPage";
 
 describe("FormularioInternoPage", () => {
-  it("valida los campos obligatorios al enviar vacío", () => {
+  it("valida los campos obligatorios al enviar vacío", async () => {
     render(<FormularioInternoPage />);
 
     fireEvent.click(screen.getByRole("button", { name: /Enviar Postulación/i }));
 
-    expect(screen.getByText("Por favor, corrige los errores.")).not.toBeNull();
+    expect(await screen.findByText("Por favor, corrige los errores.")).not.toBeNull();
   });
 
   it("confirma el envío y el correo cuando ambos se completan correctamente", async () => {

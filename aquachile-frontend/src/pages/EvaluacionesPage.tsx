@@ -3,6 +3,7 @@ import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import { apiFetch } from "../utils/api";
+import { confirmAction, showAlert } from "../utils/alerts";
 import "../styles.css";
 
 export default function EvaluacionesPage() {
@@ -28,8 +29,13 @@ export default function EvaluacionesPage() {
   };
 
   const handleGuardarEvaluacion = async () => {
-    if (!resultado) return alert("Debe seleccionar Aprobado o Rechazado.");
-    const confirmar = window.confirm(`¿Está seguro de registrar a ${evaluacionActiva.candidato_nombre} como ${resultado.toUpperCase()}?\n\nEsta acción finalizará el proceso y no se puede deshacer.`);
+    if (!resultado) {
+      await showAlert("warning", "Debe seleccionar Aprobado o Rechazado.");
+      return;
+    }
+    const confirmar = await confirmAction(
+      `¿Está seguro de registrar a ${evaluacionActiva.candidato_nombre} como ${resultado.toUpperCase()}? Esta acción finalizará el proceso y no se puede deshacer.`
+    );
     if (!confirmar) return;
     
     try {
@@ -41,18 +47,21 @@ export default function EvaluacionesPage() {
       if (res.ok) {
         const responseData = await res.json();
         notifySidebarMetricsChanged();
-        alert(responseData.emailSent === false
-          ? "Evaluación registrada y solicitud finalizada, pero no se pudo enviar el correo al postulante."
-          : "Evaluación registrada exitosamente. La solicitud ha sido finalizada.");
+        await showAlert(
+          responseData.emailSent === false ? "warning" : "success",
+          responseData.emailSent === false
+            ? "Evaluación registrada y solicitud finalizada, pero no se pudo enviar el correo al postulante."
+            : "Evaluación registrada exitosamente. La solicitud ha sido finalizada."
+        );
         setEvaluaciones(evaluaciones.filter(e => e.id !== evaluacionActiva.id));
         setEvaluacionActiva(null);
       } else {
         const errorData = await res.json();
-        alert(errorData.error || "Error al guardar la evaluación.");
+        await showAlert("error", errorData.error || "Error al guardar la evaluación.");
       }
     } catch (err) {
       console.error(err);
-      alert("Error de conexión con el servidor.");
+      await showAlert("error", "Error de conexión con el servidor.");
     }
   };
 

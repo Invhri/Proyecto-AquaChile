@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import {
+  BriefcaseBusiness,
+  CalendarDays,
+  ClipboardList,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Users
+} from "lucide-react";
+import {
   SIDEBAR_COLLAPSE_TOGGLED_EVENT,
   SIDEBAR_METRICS_CHANGED_EVENT
 } from "../utils/sidebarMetricsEvents";
@@ -55,7 +64,7 @@ export default function Sidebar() {
     { 
       to: "/dashboard", 
       label: "Dashboard / Inicio", 
-      icon: "📊", 
+      icon: LayoutDashboard,
       badge: null, 
       badgeClass: null,
       roles: ["Administrador académico", "Analista de Reclutamiento", "Profesional Evaluador", "Jefatura o contraparte simulada"]
@@ -63,7 +72,7 @@ export default function Sidebar() {
     { 
       to: "/candidatos", 
       label: "Candidatos", 
-      icon: "👥", 
+      icon: Users,
       badge: metricas.candidatos, 
       badgeClass: "dash-badge",
       roles: ["Administrador académico", "Analista de Reclutamiento"] 
@@ -71,7 +80,7 @@ export default function Sidebar() {
     { 
       to: "/solicitudes", 
       label: "Solicitudes de Evaluación", 
-      icon: "💼", 
+      icon: BriefcaseBusiness,
       badge: `${metricas.solicitudesActivas} activas`, 
       badgeClass: "dash-badge-naranjo",
       roles: ["Administrador académico", "Analista de Reclutamiento"]
@@ -79,7 +88,7 @@ export default function Sidebar() {
     {
       to: "/calendario",
       label: "Calendario",
-      icon: "📅",
+      icon: CalendarDays,
       badge: null,
       badgeClass: null,
       roles: ["Administrador académico", "Analista de Reclutamiento", "Profesional Evaluador", "Jefatura o contraparte simulada"]
@@ -87,7 +96,7 @@ export default function Sidebar() {
     { 
       to: "/evaluaciones", 
       label: "Evaluaciones", 
-      icon: "📋", 
+      icon: ClipboardList,
       badge: `${metricas.evaluacionesPendientes} pend.`, 
       badgeClass: "dash-badge-outline",
       roles: ["Administrador académico", "Profesional Evaluador"]
@@ -95,7 +104,7 @@ export default function Sidebar() {
     { 
       to: "/admin-usuarios", 
       label: "Gestión de Usuarios", 
-      icon: "⚙️", 
+      icon: Settings,
       badge: null, 
       badgeClass: null,
       roles: ["Administrador académico"] // <-- Solo visible para el admin
@@ -116,23 +125,28 @@ export default function Sidebar() {
   return (
     <aside className={`dash-sidebar${collapsed ? " is-collapsed" : ""}`}>
       <nav className="dash-nav" id="dash-navigation">
-        {itemsVisibles.map((i) => (
-          <NavLink
-            key={i.to}
-            title={collapsed ? i.label : undefined}
-            aria-label={i.label}
-            to={i.to}
-            className={({ isActive }) =>
-              "dash-nav-item" + (isActive ? " activo" : "")
-            }
-          >
-            <span className="dash-icon">{i.icon}</span>
-            <span className="dash-nav-label">{i.label}</span>
-            {i.badge !== null && (
-              <span className={`dash-nav-badge ${i.badgeClass || ""}`}>{i.badge}</span>
-            )}
-          </NavLink>
-        ))}
+        {itemsVisibles.map((i) => {
+          const Icon = i.icon;
+          return (
+            <NavLink
+              key={i.to}
+              title={collapsed ? i.label : undefined}
+              aria-label={i.label}
+              to={i.to}
+              className={({ isActive }) =>
+                "dash-nav-item" + (isActive ? " activo" : "")
+              }
+            >
+              <span className="dash-icon">
+                <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="dash-nav-label">{i.label}</span>
+              {i.badge !== null && (
+                <span className={`dash-nav-badge ${i.badgeClass || ""}`}>{i.badge}</span>
+              )}
+            </NavLink>
+          );
+        })}
 
         {/* Botón de Cerrar Sesión */}
         <button 
@@ -142,7 +156,9 @@ export default function Sidebar() {
           title={collapsed ? "Cerrar Sesión" : undefined}
           style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', color: '#d9534f', marginTop: 'auto' }}
         >
-          <span className="dash-icon">🚪</span>
+          <span className="dash-icon">
+            <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
+          </span>
           <span className="dash-nav-label">Cerrar Sesión</span>
         </button>
       </nav>
