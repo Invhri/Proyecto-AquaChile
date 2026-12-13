@@ -2,13 +2,13 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { apiFetch } from "../utils/api";
+import { showAlert } from "../utils/alerts";
 import "../styles.css";
 
 export default function AdminUsuariosPage() {
   const [usuarios, setUsuarios] = useState<any[]>([]);
   const [roles, setRoles] = useState<any[]>([]);
   const [formData, setFormData] = useState({ nombre_completo: "", correo: "", password: "", rol_id: "" });
-  const [mensaje, setMensaje] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -37,10 +37,10 @@ export default function AdminUsuariosPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.nombre_completo || !formData.correo || !formData.password || !formData.rol_id) {
-      return setMensaje("Por favor, completa todos los campos.");
+      await showAlert("warning", "Por favor, completa todos los campos.");
+      return;
     }
     setIsSubmitting(true);
-    setMensaje("");
     try {
       const res = await apiFetch('http://localhost:3001/api/usuarios', {
         method: 'POST',
@@ -48,16 +48,16 @@ export default function AdminUsuariosPage() {
         body: JSON.stringify(formData)
       });
       if (res.ok) {
-        setMensaje("✅ Usuario creado exitosamente.");
+        await showAlert("success", "Usuario creado exitosamente.");
         setFormData({ nombre_completo: "", correo: "", password: "", rol_id: "" });
         fetchUsuarios();
       } else {
         const errorData = await res.json();
-        setMensaje(`❌ Error: ${errorData.error}`);
+        await showAlert("error", errorData.error || "No se pudo crear el usuario.");
       }
     } catch (err) {
       console.error(err);
-      setMensaje("❌ Error de conexión al servidor.");
+      await showAlert("error", "Error de conexión al servidor.");
     } finally {
       setIsSubmitting(false);
     }
@@ -79,11 +79,6 @@ export default function AdminUsuariosPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '20px', marginTop: '20px' }}>
               <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', border: '1px solid #ddd', height: 'fit-content' }}>
                 <h3 className="admin-card-title">Nuevo Usuario</h3>
-                {mensaje && (
-                  <div style={{ padding: '10px', marginBottom: '15px', borderRadius: '4px', backgroundColor: mensaje.includes('✅') ? '#d4edda' : '#f8d7da', color: mensaje.includes('✅') ? '#155724' : '#721c24', fontSize: '14px' }}>
-                    {mensaje}
-                  </div>
-                )}
                 <form onSubmit={handleSubmit}>
                   <div style={{ marginBottom: '15px' }}>
                     <label className="formulario-label">Nombre Completo:</label>

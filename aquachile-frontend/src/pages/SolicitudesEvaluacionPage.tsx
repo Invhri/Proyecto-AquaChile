@@ -3,6 +3,7 @@ import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import { apiFetch } from "../utils/api";
+import { showAlert } from "../utils/alerts";
 import "../styles.css";
 
 type AssignmentSelection = {
@@ -62,7 +63,8 @@ export default function SolicitudesEvaluacionPage() {
   const handleAsignar = async (solicitudId: number) => {
     const seleccion = seleccionados[solicitudId];
     if (!seleccion?.evaluadorId || !seleccion.fecha || !seleccion.hora) {
-      return alert("Seleccione un evaluador, una fecha y una hora antes de asignar.");
+      await showAlert("warning", "Seleccione un evaluador, una fecha y una hora antes de asignar.");
+      return;
     }
 
     try {
@@ -79,16 +81,19 @@ export default function SolicitudesEvaluacionPage() {
       const responseData = await res.json();
       if (res.ok) {
         notifySidebarMetricsChanged();
-        alert(responseData.emailSent === false
-          ? "Evaluación asignada y evento creado; no se pudo enviar el correo al postulante."
-          : "Evaluación asignada, evento creado y detalles enviados al postulante.");
+        await showAlert(
+          responseData.emailSent === false ? "warning" : "success",
+          responseData.emailSent === false
+            ? "Evaluación asignada y evento creado; no se pudo enviar el correo al postulante."
+            : "Evaluación asignada, evento creado y detalles enviados al postulante."
+        );
         setSolicitudes((current) => current.filter((solicitud) => solicitud.id !== solicitudId));
       } else {
-        alert(responseData.error || "Error al asignar el evaluador.");
+        await showAlert("error", responseData.error || "Error al asignar el evaluador.");
       }
     } catch (err) {
       console.error(err);
-      alert("Error de conexión al asignar evaluador.");
+      await showAlert("error", "Error de conexión al asignar evaluador.");
     }
   };
 

@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import LoginPage from "./LoginPage";
 
 describe("LoginPage", () => {
-  it("muestra un error al enviar el formulario vacío", () => {
+  it("muestra un error al enviar el formulario vacío", async () => {
     render(
       <MemoryRouter>
         <LoginPage />
@@ -14,6 +14,6 @@ describe("LoginPage", () => {
     expect(screen.getAllByRole("img", { name: "AquaChile" })).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Ingresar al Sistema/ }));
 
-    expect(screen.getByText("Por favor, ingresa tu correo y contraseña.")).not.toBeNull();
+    expect(await screen.findByText("Por favor, ingresa tu correo y contraseña.")).not.toBeNull();
   });
 });

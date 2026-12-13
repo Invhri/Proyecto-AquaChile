@@ -4,6 +4,7 @@ import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { notifySidebarMetricsChanged } from "../utils/sidebarMetricsEvents";
 import { apiFetch } from "../utils/api";
+import { confirmAction, showAlert } from "../utils/alerts";
 import "../styles.css";
 
 function normalizeTags(tags: unknown): string[] {
@@ -153,30 +154,36 @@ export default function CandidatosPage() {
       });
       if (res.ok) {
         notifySidebarMetricsChanged();
-        alert("Solicitud generada exitosamente. El candidato pasará al área de asignación.");
+        await showAlert("success", "Solicitud generada exitosamente. El candidato pasará al área de asignación.");
         setCandidatos(candidatos.map(candidato =>
           candidato.id === idCandidato ? { ...candidato, tiene_solicitud: true } : candidato
         ));
       } else {
         const errorData = await res.json();
-        alert(errorData.error || "Error al generar la solicitud.");
+        await showAlert("error", errorData.error || "Error al generar la solicitud.");
       }
     } catch (err) {
       console.error(err);
-      alert("Error de conexión al solicitar la evaluación.");
+      await showAlert("error", "Error de conexión al solicitar la evaluación.");
     }
   };
 
   const handleDescartar = async (idCandidato: number) => {
-    if(window.confirm("¿Seguro que deseas descartar a este candidato? Se conservará en la lista de descartados durante un mes.")) {
+    const confirmar = await confirmAction(
+      "¿Seguro que deseas descartar a este candidato? Se conservará en la lista de descartados durante un mes."
+    );
+    if (confirmar) {
       try {
         const res = await apiFetch(`http://localhost:3001/api/candidatos/${idCandidato}/descartar`, { method: 'PATCH' });
         if (res.ok) {
           notifySidebarMetricsChanged();
           const data = await res.json();
-          if (data.emailSent === false) {
-            alert("Candidato descartado, pero no se pudo enviar el correo de notificación.");
-          }
+          await showAlert(
+            data.emailSent === false ? "warning" : "success",
+            data.emailSent === false
+              ? "Candidato descartado, pero no se pudo enviar el correo de notificación."
+              : "Candidato descartado exitosamente."
+          );
           const descartado = candidatos.find(candidato => candidato.id === idCandidato);
           setCandidatos(candidatos.filter(candidato => candidato.id !== idCandidato));
           if (descartado) {
@@ -187,11 +194,11 @@ export default function CandidatosPage() {
           }
         } else {
           const errorData = await res.json();
-          alert(errorData.error || "Error al descartar.");
+          await showAlert("error", errorData.error || "Error al descartar.");
         }
       } catch (err) {
         console.error("Error:", err);
-        alert("Error de conexión al descartar al candidato.");
+        await showAlert("error", "Error de conexión al descartar al candidato.");
       }
     }
   };
@@ -213,7 +220,7 @@ export default function CandidatosPage() {
       window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
     } catch (error) {
       console.error("Error al descargar el CV:", error);
-      alert("No se pudo descargar el CV. Verifica tu sesión e inténtalo nuevamente.");
+      await showAlert("error", "No se pudo descargar el CV. Verifica tu sesión e inténtalo nuevamente.");
     }
   };
 

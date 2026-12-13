@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { showAlert } from "../utils/alerts";
 import "../styles.css";
 
 export default function LoginPage() {
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
   const [recordarEquipo, setRecordarEquipo] = useState(false);
   
   // Nuevo estado para controlar la visibilidad de la contraseña
@@ -16,7 +16,7 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!correo.trim() || !password.trim()) {
-      setError("Por favor, ingresa tu correo y contraseña.");
+      await showAlert("warning", "Por favor, ingresa tu correo y contraseña.");
       return;
     }
 
@@ -33,7 +33,6 @@ export default function LoginPage() {
       }
 
       const { token, usuario } = await response.json();
-      setError("");
       if (recordarEquipo) {
         localStorage.setItem("access_token", token);
         sessionStorage.removeItem("access_token");
@@ -53,7 +52,7 @@ export default function LoginPage() {
       );
       navigate("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Error al conectar con el servidor.");
+      await showAlert("error", err.message || "Error al conectar con el servidor.");
     }
   };
 
@@ -107,8 +106,6 @@ export default function LoginPage() {
               Ingrese sus credenciales corporativas para acceder al panel de gestión
             </p>
           </div>
-
-          {error && <div className="mensaje-error-global">{error}</div>}
 
           {/* Formulario */}
           <form onSubmit={handleSubmit} className="formulario-login-avanzado">
