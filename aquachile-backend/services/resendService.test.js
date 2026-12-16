@@ -102,6 +102,20 @@ test('envía el correo de no selección con la plantilla correspondiente', async
   assert.match(state.emailCalls[0].html, /Hola <strong>Ana<\/strong>/);
 });
 
+test('envía el correo de selección con el nombre y cargo del candidato', async () => {
+  const result = await resendService.sendSelectionEmail({
+    to: 'candidate@example.test',
+    candidateName: 'Ana',
+    cargo: 'Analista'
+  });
+
+  assert.equal(result, true);
+  assert.equal(state.emailCalls[0].subject, 'Felicitaciones por tu selección - AquaChile');
+  assert.deepEqual(state.emailCalls[0].to, ['candidate@example.test']);
+  assert.match(state.emailCalls[0].html, /Hola <strong>Ana<\/strong>/);
+  assert.match(state.emailCalls[0].html, /<strong>Analista<\/strong>/);
+});
+
 test('reporta la falta de API key y los errores de envío directo', async () => {
   resendService.apiKey = '';
   await assert.rejects(
@@ -143,6 +157,27 @@ test('los correos de mejor esfuerzo devuelven false y registran errores de Resen
     assert.equal(result, false);
     assert.equal(loggedErrors.length, 1);
     assert.match(loggedErrors[0][0], /correo de no selección/);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test('el correo de selección devuelve false y registra el error de Resend sin propagarlo', async () => {
+  state.responses.push({ data: null, error: { message: 'Recipient is not verified' } });
+  const originalConsoleError = console.error;
+  const loggedErrors = [];
+  console.error = (...args) => loggedErrors.push(args);
+
+  try {
+    const result = await resendService.sendSelectionEmail({
+      to: 'candidate@example.test',
+      candidateName: 'Ana',
+      cargo: 'Analista'
+    });
+
+    assert.equal(result, false);
+    assert.equal(loggedErrors.length, 1);
+    assert.match(loggedErrors[0][0], /correo de selección/);
   } finally {
     console.error = originalConsoleError;
   }

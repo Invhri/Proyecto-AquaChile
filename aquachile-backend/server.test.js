@@ -11,17 +11,27 @@ const { createAccessToken } = require('./middleware/auth');
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-authentication';
 
 let queryHandler = async () => ({ rows: [], rowCount: 0 });
+let clientQueryHandler = async () => ({ rows: [], rowCount: 1 });
 const queryCalls = [];
+const clientQueryCalls = [];
 const poolMock = {
   query: (...args) => {
     queryCalls.push({ sql: args[0], params: args[1] });
     return queryHandler(...args);
-  }
+  },
+  connect: async () => ({
+    query: (...args) => {
+      clientQueryCalls.push({ sql: args[0], params: args[1] });
+      return clientQueryHandler(...args);
+    },
+    release: () => {}
+  })
 };
 const serviceMocks = {
   resendService: {
     sendEmail: async () => {},
-    sendNonSelectionEmail: async () => true
+    sendNonSelectionEmail: async () => true,
+    sendSelectionEmail: async () => true
   },
   aiService: {
     analyzeCandidate: async () => null
@@ -62,11 +72,15 @@ before(async () => {
 
 beforeEach(() => {
   queryCalls.length = 0;
+  clientQueryCalls.length = 0;
   queryHandler = async () => ({ rows: [], rowCount: 0 });
+  clientQueryHandler = async () => ({ rows: [], rowCount: 1 });
   uploadedFilePath = undefined;
   serviceMocks.aiService.analyzeCandidate = async () => null;
   serviceMocks.driveService.saveCvToDrive = async () => {};
   serviceMocks.resendService.sendEmail = async () => {};
+  serviceMocks.resendService.sendNonSelectionEmail = async () => true;
+  serviceMocks.resendService.sendSelectionEmail = async () => true;
 });
 
 after(async () => {
@@ -130,6 +144,52 @@ test('limita las evaluaciones del profesional a su propio usuario autenticado', 
 
   assert.equal(response.status, 200);
   assert.deepEqual(queryCalls[0].params, [false, 3]);
+});
+
+test('finaliza la evaluación aprobada aunque falle el correo de selección', async () => {
+  const lifecycle = [];
+  let selectionEmail;
+  clientQueryHandler = async (sql) => {
+    lifecycle.push(sql.trim().toUpperCase());
+    if (sql.includes('SELECT s.id, s.Candidato_id')) {
+      return {
+        rows: [{
+          id: 12,
+          candidato_id: 8,
+          nombre_completo: 'Ana Pérez',
+          correo: 'ana@example.test',
+          cargo: 'Analista'
+        }],
+        rowCount: 1
+      };
+    }
+    return { rows: [], rowCount: 1 };
+  };
+  serviceMocks.resendService.sendSelectionEmail = async (email) => {
+    lifecycle.push('SEND SELECTION EMAIL');
+    selectionEmail = email;
+    return false;
+  };
+
+  const response = await request('/api/evaluaciones', {
+    method: 'POST',
+    json: { solicitud_id: 12, resultado: 'Aprobado', observaciones: 'Evaluación satisfactoria.' },
+    token: createToken(3, 'Profesional Evaluador')
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, {
+    mensaje: 'Evaluación registrada con éxito',
+    emailSent: false
+  });
+  assert.deepEqual(selectionEmail, {
+    to: 'ana@example.test',
+    candidateName: 'Ana Pérez',
+    cargo: 'Analista'
+  });
+  assert.ok(lifecycle.indexOf('COMMIT') > -1);
+  assert.ok(lifecycle.indexOf('SEND SELECTION EMAIL') > lifecycle.indexOf('COMMIT'));
+  assert.ok(clientQueryCalls.some(({ sql }) => sql.includes("SET estado = 'Finalizada'")));
 });
 
 test('devuelve candidatos activos junto con el indicador de solicitud', async () => {

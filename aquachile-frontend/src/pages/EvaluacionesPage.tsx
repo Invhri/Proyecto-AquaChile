@@ -47,11 +47,17 @@ export default function EvaluacionesPage() {
       if (res.ok) {
         const responseData = await res.json();
         notifySidebarMetricsChanged();
+        const esSeleccionado = resultado === "Aprobado";
+        const mensaje = responseData.emailSent === false
+          ? esSeleccionado
+            ? "Evaluación registrada, pero no se pudo enviar el correo de selección al postulante."
+            : "Evaluación registrada y solicitud finalizada, pero no se pudo enviar el correo al postulante."
+          : esSeleccionado
+            ? "Evaluación registrada y correo de selección enviado al postulante."
+            : "Evaluación registrada exitosamente. La solicitud ha sido finalizada.";
         await showAlert(
           responseData.emailSent === false ? "warning" : "success",
-          responseData.emailSent === false
-            ? "Evaluación registrada y solicitud finalizada, pero no se pudo enviar el correo al postulante."
-            : "Evaluación registrada exitosamente. La solicitud ha sido finalizada."
+          mensaje
         );
         setEvaluaciones(evaluaciones.filter(e => e.id !== evaluacionActiva.id));
         setEvaluacionActiva(null);

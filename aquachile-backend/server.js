@@ -558,13 +558,16 @@ app.post('/api/evaluaciones', authenticateToken, authorizeRoles(...evaluationRol
     return res.status(400).json({ error: 'Las observaciones deben ser texto.' });
   }
 
-  const client = await pool.connect();
+  let client;
+  let candidateToNotify;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     const solicitud = await client.query(
-      `SELECT s.id, s.Candidato_id, c.nombre_completo, c.correo
+      `SELECT s.id, s.Candidato_id, c.nombre_completo, c.correo, cg.nombre AS cargo
        FROM Solicitud s
        INNER JOIN Candidato c ON c.id = s.Candidato_id
+       INNER JOIN Cargo cg ON c.Cargo_id = cg.id
        WHERE s.id = $1
          AND s.estado = 'En proceso'
          AND ($2::boolean OR s.Usuario_Responsable_id = $3)
@@ -576,6 +579,8 @@ app.post('/api/evaluaciones', authenticateToken, authorizeRoles(...evaluationRol
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'La solicitud no existe o ya fue finalizada.' });
     }
+
+    candidateToNotify = solicitud.rows[0];
 
     await client.query(
       `INSERT INTO Evaluacion (fecha_evaluacion, resultado_general, observaciones, Solicitud_id)
@@ -597,25 +602,40 @@ app.post('/api/evaluaciones', authenticateToken, authorizeRoles(...evaluationRol
     );
 
     await client.query('COMMIT');
-
-    const emailSent = resultado === 'Rechazado'
-      ? await resendService.sendNonSelectionEmail({
-        to: solicitud.rows[0].correo,
-        candidateName: solicitud.rows[0].nombre_completo
-      })
-      : undefined;
-
-    res.json({
-      mensaje: 'Evaluación registrada con éxito',
-      ...(resultado === 'Rechazado' ? { emailSent } : {})
-    });
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Error al revertir la evaluación:', rollbackError.message);
+      }
+    }
     console.error(err.message);
-    res.status(500).json({ error: 'Error al guardar la evaluación' });
+    return res.status(500).json({ error: 'Error al guardar la evaluación' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
+
+  let emailSent = false;
+  try {
+    emailSent = resultado === 'Rechazado'
+      ? await resendService.sendNonSelectionEmail({
+        to: candidateToNotify.correo,
+        candidateName: candidateToNotify.nombre_completo
+      })
+      : await resendService.sendSelectionEmail({
+        to: candidateToNotify.correo,
+        candidateName: candidateToNotify.nombre_completo,
+        cargo: candidateToNotify.cargo
+      });
+  } catch (emailError) {
+    console.error('La evaluación se guardó, pero no se pudo enviar el correo:', emailError.message);
+  }
+
+  return res.json({
+    mensaje: 'Evaluación registrada con éxito',
+    emailSent
+  });
 });
 
 // GET /api/sidebar-metrics - Métricas dinámicas para el Sidebar
