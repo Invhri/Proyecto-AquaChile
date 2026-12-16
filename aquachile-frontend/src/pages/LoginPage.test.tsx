@@ -16,4 +16,21 @@ describe("LoginPage", () => {
 
     expect(await screen.findByText("Por favor, ingresa tu correo y contraseña.")).not.toBeNull();
   });
+
+  it("permite mostrar y ocultar la contraseña usando el icono", () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>
+    );
+
+    const passwordInput = screen.getByPlaceholderText("••••••••••••");
+    expect(passwordInput.getAttribute("type")).toBe("password");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar contraseña" }));
+    expect(passwordInput.getAttribute("type")).toBe("text");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar contraseña" }));
+    expect(passwordInput.getAttribute("type")).toBe("password");
+  });
 });

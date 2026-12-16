@@ -316,6 +316,16 @@ body,
   font-size: 14px;
 }
 
+.boton-visibilidad-password {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .opciones-extra {
   display: flex;
   justify-content: space-between;
