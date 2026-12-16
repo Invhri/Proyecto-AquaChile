@@ -34,6 +34,12 @@ body,
   box-sizing: border-box;
   padding: 40px 20px;
   background-color: #e8ecee;
+  background-image:
+    linear-gradient(rgba(35, 48, 58, 0.38), rgba(35, 48, 58, 0.38)),
+    url("../public/images/Oficina-AquaChile.png");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .formulario-contenedor {
