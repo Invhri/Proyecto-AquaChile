@@ -172,7 +172,7 @@
     "/api/evaluaciones": {
       "post": {
         "summary": "Guardar el resultado de una evaluación",
-        "responses": { "200": { "description": "Evaluación registrada" } }
+        "responses": { "200": { "description": "Evaluación registrada; emailSent indica si se notificó al postulante." } }
       }
     },
     "/api/calendario/eventos": {

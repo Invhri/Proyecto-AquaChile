@@ -36,6 +36,15 @@ class ResendService {
     }, 'de no selección');
   }
 
+  async sendSelectionEmail({ to, candidateName, cargo }) {
+    return this.sendBestEffortEmail({
+      to,
+      subject: 'Felicitaciones por tu selección - AquaChile',
+      templateName: 'PostulacionSeleccionada.html',
+      variables: { candidateName, cargo },
+    }, 'de selección');
+  }
+
   async sendBestEffortEmail(email, description) {
     try {
       await this.sendTemplateEmail(email);

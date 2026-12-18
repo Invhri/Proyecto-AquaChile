@@ -1,9 +1,26 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { confirmAction, showAlert } from "../utils/alerts";
 import EvaluacionesPage from "./EvaluacionesPage";
 
+vi.mock("../utils/alerts", () => ({
+  confirmAction: vi.fn(),
+  showAlert: vi.fn()
+}));
+
 describe("EvaluacionesPage", () => {
+  beforeEach(() => {
+    vi.mocked(confirmAction).mockReset();
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    vi.mocked(showAlert).mockReset();
+    vi.mocked(showAlert).mockResolvedValue({
+      isConfirmed: true,
+      isDenied: false,
+      isDismissed: false
+    });
+  });
+
   it("muestra el estado vacío de evaluaciones", () => {
     render(
       <MemoryRouter>
@@ -102,8 +119,6 @@ describe("EvaluacionesPage", () => {
         : { emailSent: false }
     }));
     vi.stubGlobal("fetch", fetchMock);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
 
     render(
       <MemoryRouter>
@@ -129,6 +144,48 @@ describe("EvaluacionesPage", () => {
       );
     });
     expect(await screen.findByText("No tienes evaluaciones pendientes en este momento.")).not.toBeNull();
-    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining("no se pudo enviar el correo"));
+    expect(showAlert).toHaveBeenCalledWith(
+      "warning",
+      expect.stringContaining("no se pudo enviar el correo")
+    );
+  });
+
+  it("finaliza la contratación y muestra una advertencia si Resend no acepta el correo", async () => {
+    const fetchMock = vi.fn((url: string) => Promise.resolve({
+      ok: true,
+      json: async () => url.includes("/api/evaluaciones/asignadas")
+        ? [{ id: 4, candidato_nombre: "Ana Pérez", cargo: "Analista", fecha_asignacion: "03-12-2026" }]
+        : { emailSent: false }
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <MemoryRouter>
+        <EvaluacionesPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Evaluar" }));
+    fireEvent.change(screen.getByLabelText("Dictamen final"), { target: { value: "Aprobado" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y finalizar" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "http://localhost:3001/api/evaluaciones",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            solicitud_id: 4,
+            resultado: "Aprobado",
+            observaciones: ""
+          })
+        })
+      );
+    });
+    expect(await screen.findByText("No tienes evaluaciones pendientes en este momento.")).not.toBeNull();
+    expect(showAlert).toHaveBeenCalledWith(
+      "warning",
+      expect.stringContaining("correo de selección")
+    );
   });
 });

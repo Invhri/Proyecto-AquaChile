@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
 import { showAlert } from "../utils/alerts";
 import "../styles.css";
 
@@ -141,14 +142,19 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
-                <span 
-                  className="icono-input" 
+                <button
+                  type="button"
+                  className="icono-input boton-visibilidad-password"
                   onClick={() => setMostrarPassword(!mostrarPassword)}
-                  style={{ cursor: 'pointer' }}
-                  title={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-label={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-pressed={mostrarPassword}
                 >
-                  {mostrarPassword ? "🙈" : "👁️"}
-                </span>
+                  {mostrarPassword ? (
+                    <EyeOff size={18} aria-hidden="true" />
+                  ) : (
+                    <Eye size={18} aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
